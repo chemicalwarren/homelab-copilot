@@ -7,6 +7,8 @@
     <span class="sev">{{ alert.severity }}</span>
     <h3>{{ alert.title }}</h3>
     <button type="button" data-explain="{{ alert.id }}" aria-expanded="{% if explanations.get(alert.id) %}true{% else %}false{% endif %}">Explain</button>
+    <button type="button" data-investigate="{{ alert.id }}">Investigate</button>
+    <button type="button" data-recap="{{ alert.id }}">X recap</button>
   </header>
   <p>{{ alert.message }}</p>
   <p class="meta">{{ alert.rule_id }} · open {{ alert.since }} · {{ alert.occurrences }} observation{% if alert.occurrences != 1 %}s{% endif %}</p>

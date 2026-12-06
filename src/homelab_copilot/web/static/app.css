@@ -223,6 +223,14 @@ code { font-family: var(--mono); font-size: 0.86em; }
 .explain ul, .explain ol { margin: 0; padding-left: 1.1rem; }
 .explain li { margin: 3px 0; }
 .notice { color: var(--amber); font-size: 0.85rem; }
+.runbook { margin-top: 8px; }
+.step { padding: 8px 0; border-top: 1px solid var(--line); }
+.step.mutating { border-left: 2px solid var(--amber); padding-left: 8px; }
+.risk { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.risk-high { color: var(--red); }
+.risk-medium { color: var(--amber); }
+.risk-low { color: var(--green); }
+.tool-trace { color: var(--faint); font-family: var(--mono); font-size: 0.72rem; }
 
 .chat-log { display: grid; gap: 8px; max-height: 280px; overflow: auto; }
 .bubble { padding: 8px 10px; white-space: pre-wrap; }

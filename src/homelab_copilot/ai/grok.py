@@ -1,12 +1,21 @@
-"""xAI API client. OpenAI-compatible base URL, Responses API by default."""
+"""xAI API client. OpenAI-compatible base URL, Responses API by default.
+
+Tool calling, JSON-schema outputs, streaming, and image input follow
+https://docs.x.ai/developers/model-capabilities/text/structured-outputs
+https://docs.x.ai/developers/tools/streaming-and-sync
+https://docs.x.ai/developers/model-capabilities/images/understanding
+"""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
 
 from homelab_copilot.ai.parsing import extract_provider_text
+from homelab_copilot.ai.schemas import text_format
+from homelab_copilot.ai.stream import deltas_and_final, iter_sse_json
 from homelab_copilot.config import Settings
 
 
@@ -55,6 +64,140 @@ class GrokClient:
         finally:
             if owns:
                 client.close()
+
+    def respond(
+        self,
+        user_input: list[dict[str, Any]] | str,
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        schema_name: str | None = None,
+        schema: dict[str, Any] | None = None,
+        image_data_url: str | None = None,
+        stream: bool = False,
+    ) -> dict[str, Any]:
+        """One Responses API call.
+
+        When `stream` is true the body is read as SSE and the completed
+        response object is returned, which is how tool loops stay streaming
+        without dropping function calls.
+        """
+        payload = self._responses_payload(
+            user_input,
+            tools=tools,
+            schema_name=schema_name,
+            schema=schema,
+            image_data_url=image_data_url,
+            stream=stream,
+        )
+        if stream:
+            return self._streamed(payload)
+        return self._json(payload)
+
+    def stream_text(self, system: str, user: str) -> Iterator[str]:
+        """Yield text deltas as the Responses stream arrives."""
+        payload = self._responses_payload(
+            [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            stream=True,
+        )
+        for event in self._events(payload):
+            if str(event.get("type") or "") == "response.output_text.delta":
+                chunk = str(event.get("delta") or "")
+                if chunk:
+                    yield chunk
+
+    def _streamed(self, payload: dict[str, Any]) -> dict[str, Any]:
+        _pieces, final = deltas_and_final(self._events(payload))
+        if final is None:
+            raise GrokError("stream ended without a completed response")
+        return final
+
+    def _events(self, payload: dict[str, Any]) -> Iterator[dict[str, Any]]:
+        owns = self._client is None
+        client = self._client or httpx.Client(timeout=self._settings.timeout_seconds)
+        url = self._settings.base_url.rstrip("/") + "/responses"
+        try:
+            with client.stream(
+                "POST",
+                url,
+                headers=self._headers(),
+                json=payload,
+            ) as response:
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    raise GrokError(f"HTTP {exc.response.status_code}") from exc
+                yield from iter_sse_json(response.iter_lines())
+        finally:
+            if owns:
+                client.close()
+
+    def _json(self, payload: dict[str, Any]) -> dict[str, Any]:
+        owns = self._client is None
+        client = self._client or httpx.Client(timeout=self._settings.timeout_seconds)
+        url = self._settings.base_url.rstrip("/") + "/responses"
+        try:
+            response = client.post(url, headers=self._headers(), json=payload)
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                raise GrokError(f"HTTP {exc.response.status_code}") from exc
+            body = response.json()
+        finally:
+            if owns:
+                client.close()
+        if not isinstance(body, dict):
+            raise GrokError("response JSON was not an object")
+        return body
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+        }
+
+    def _responses_payload(
+        self,
+        user_input: list[dict[str, Any]] | str,
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        schema_name: str | None = None,
+        schema: dict[str, Any] | None = None,
+        image_data_url: str | None = None,
+        stream: bool = False,
+    ) -> dict[str, Any]:
+        if isinstance(user_input, str):
+            content: list[dict[str, Any]] | str = user_input
+            if image_data_url:
+                content = [
+                    {"type": "input_image", "image_url": image_data_url, "detail": "high"},
+                    {"type": "input_text", "text": user_input},
+                ]
+            items: list[dict[str, Any]] = [{"role": "user", "content": content}]
+        else:
+            items = list(user_input)
+            if image_data_url:
+                items.append(
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "input_image", "image_url": image_data_url, "detail": "high"},
+                            {"type": "input_text", "text": "Diagnose this screenshot."},
+                        ],
+                    }
+                )
+        payload: dict[str, Any] = {
+            "model": self._settings.model,
+            "temperature": 0.2,
+            "input": items,
+            "store": False,
+        }
+        if tools:
+            payload["tools"] = tools
+        if schema is not None and schema_name:
+            payload["text"] = {"format": text_format(schema_name, schema)}
+        if stream:
+            payload["stream"] = True
+        return payload
 
     def _request(self, system: str, user: str) -> tuple[str, dict[str, Any]]:
         base = self._settings.base_url.rstrip("/")

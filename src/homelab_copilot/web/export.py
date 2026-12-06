@@ -43,8 +43,17 @@ def write_preview(out: Path) -> None:
         view["static_base"] = "static"
         view["nav_dashboard"] = "index.html"
         view["nav_history"] = "history.html"
+        view["nav_triage"] = "triage.html"
+        view["nav_digest"] = "digest.html"
+        view["nav_audit"] = "audit.html"
         view["page"] = "dashboard"
         view["static_replies_json"] = json.dumps(replies).replace("<", "\\u003c")
+        from homelab_copilot.digest import weekly_digest
+        from homelab_copilot.triage import triage as build_triage
+
+        view["triage"] = build_triage(monitor)
+        view["digest_markdown"] = weekly_digest(monitor)
+        view["audit_rows"] = monitor.store.audit_entries()
         out.mkdir(parents=True, exist_ok=True)
         env = Environment(
             loader=FileSystemLoader(WEB_DIR / "templates"),
@@ -60,6 +69,14 @@ def write_preview(out: Path) -> None:
             env.get_template("history.html").render(**history),
             encoding="utf-8",
         )
+        for page_name, filename in (
+            ("triage", "triage.html"),
+            ("digest", "digest.html"),
+            ("audit", "audit.html"),
+        ):
+            page = dict(view)
+            page["page"] = page_name
+            (out / filename).write_text(env.get_template(filename).render(**page), encoding="utf-8")
         shutil.copytree(WEB_DIR / "static", out / "static", dirs_exist_ok=True)
     finally:
         monitor.store.close()

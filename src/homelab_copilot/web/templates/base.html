@@ -24,6 +24,9 @@
       <nav>
         <a href="{{ nav_dashboard }}" {% if page == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>
         <a href="{{ nav_history }}" {% if page == "history" %}aria-current="page"{% endif %}>History</a>
+        <a href="{{ nav_triage }}" {% if page == "triage" %}aria-current="page"{% endif %}>Triage</a>
+        <a href="{{ nav_digest }}" {% if page == "digest" %}aria-current="page"{% endif %}>Digest</a>
+        <a href="{{ nav_audit }}" {% if page == "audit" %}aria-current="page"{% endif %}>Audit</a>
       </nav>
       <div class="identity">
         <p>{{ identity }}</p>

@@ -43,5 +43,14 @@
     </form>
   </section>
 </div>
+<section class="panel" style="margin-top: 12px">
+  <header class="panel-head"><h2>Screenshot diagnosis</h2><p>Sent to Grok only when AI is on</p></header>
+  <form action="/api/diagnose" method="post" enctype="multipart/form-data">
+    <label class="sr" for="shot">Error screenshot</label>
+    <input id="shot" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+    <button type="submit">Diagnose</button>
+  </form>
+  <p class="meta">Images stay on this machine while AI is off. Homelab Copilot never posts them.</p>
+</section>
 <noscript><p class="noscript">Explanations and chat need the small script in this page. The readings above are still the latest sample.</p></noscript>
 {% endblock %}

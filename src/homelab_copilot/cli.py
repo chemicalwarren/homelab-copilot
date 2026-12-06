@@ -42,6 +42,20 @@ def main(argv: list[str] | None = None, *, server: Callable[..., Any] | None = N
             write_preview(Path(args.out))
             print(f"Wrote a static demo dashboard to {args.out}")
             return 0
+        if args.command == "agent":
+            return _agent(args)
+        if args.command == "triage":
+            return _triage(args)
+        if args.command == "digest":
+            return _digest(args)
+        if args.command == "recap":
+            return _recap(args)
+        if args.command == "diagnose-image":
+            return _diagnose(args)
+        if args.command == "mcp":
+            return _mcp(args)
+        if args.command == "eval":
+            return _eval(args)
     except FileNotFoundError as exc:
         print(f"Config not found: {exc}", file=sys.stderr)
         return 2
@@ -80,6 +94,43 @@ def _parser() -> argparse.ArgumentParser:
 
     export = sub.add_parser("export-preview", help="Write a static copy of the demo dashboard")
     export.add_argument("--out", default="site")
+
+    agent = sub.add_parser("agent", help="Investigate an alert with read-only tools")
+    _config_args(agent)
+    agent.add_argument("--demo", action="store_true")
+    agent.add_argument("--rule", default=None)
+    agent.add_argument("alert_id", nargs="?", type=int)
+
+    triage = sub.add_parser("triage", help="Cluster recent journal errors")
+    _config_args(triage)
+    triage.add_argument("--demo", action="store_true")
+
+    digest = sub.add_parser("digest", help="Write a weekly markdown digest")
+    _config_args(digest)
+    digest.add_argument("--demo", action="store_true")
+    digest.add_argument("--deliver", action="store_true")
+
+    recap = sub.add_parser("recap", help="Draft a redacted X post. Never posts.")
+    _config_args(recap)
+    recap.add_argument("--demo", action="store_true")
+    recap.add_argument("--rule", default=None)
+    recap.add_argument("alert_id", nargs="?", type=int)
+
+    image = sub.add_parser("diagnose-image", help="Diagnose an error screenshot")
+    _config_args(image)
+    image.add_argument("--demo", action="store_true")
+    image.add_argument("path")
+
+    mcp = sub.add_parser("mcp", help="Serve read-only MCP tools on stdio")
+    _config_args(mcp)
+    mcp.add_argument("--demo", action="store_true")
+
+    evaluate = sub.add_parser("eval", help="Run golden cases against the mock provider")
+    _config_args(evaluate)
+    evaluate.add_argument("--demo", action="store_true", default=True)
+    evaluate.add_argument(
+        "--live", action="store_true", help="Also call Grok when XAI_API_KEY is set"
+    )
     return parser
 
 
@@ -132,6 +183,122 @@ def _explain(args: argparse.Namespace) -> int:
         explanation = monitor.explain_alert(alert)
         print(render_explanation(alert, explanation))
         return 0
+    finally:
+        monitor.store.close()
+
+
+def _with_monitor(args: argparse.Namespace):  # type: ignore[no-untyped-def]
+    settings = _settings(args, demo=bool(getattr(args, "demo", False)), serve=False)
+    monitor = build_monitor(settings)
+    monitor.collect_once()
+    return monitor
+
+
+def _agent(args: argparse.Namespace) -> int:
+    from homelab_copilot.agent.runner import Investigator
+
+    monitor = _with_monitor(args)
+    try:
+        alert = _select_alert(monitor, args.alert_id, args.rule)
+        if alert is None:
+            print("No matching alert.", file=sys.stderr)
+            return 2
+        runbook = Investigator(monitor).investigate(alert)
+        print(runbook.summary)
+        print(f"risk: {runbook.risk}")
+        for index, step in enumerate(runbook.steps, start=1):
+            gate = " [needs approval, not run]" if step.needs_approval else ""
+            print(f"{index}. {step.title}{gate}")
+            if step.command:
+                print(f"   {step.command}")
+        print("Mutating steps are never executed.")
+        return 0
+    finally:
+        monitor.store.close()
+
+
+def _triage(args: argparse.Namespace) -> int:
+    from homelab_copilot.triage import triage
+
+    monitor = _with_monitor(args)
+    try:
+        report = triage(monitor)
+        print(report["summary"])
+        return 0
+    finally:
+        monitor.store.close()
+
+
+def _digest(args: argparse.Namespace) -> int:
+    from homelab_copilot.digest import deliver_digest, weekly_digest
+
+    monitor = _with_monitor(args)
+    try:
+        markdown = weekly_digest(monitor)
+        print(markdown)
+        if args.deliver:
+            count = deliver_digest(monitor, markdown)
+            print(f"Delivered to {count} notifier(s).")
+        return 0
+    finally:
+        monitor.store.close()
+
+
+def _recap(args: argparse.Namespace) -> int:
+    from homelab_copilot.recap import incident_recap
+
+    monitor = _with_monitor(args)
+    try:
+        alert = _select_alert(monitor, args.alert_id, args.rule)
+        if alert is None:
+            print("No matching alert.", file=sys.stderr)
+            return 2
+        print(incident_recap(monitor, alert))
+        return 0
+    finally:
+        monitor.store.close()
+
+
+def _diagnose(args: argparse.Namespace) -> int:
+    from homelab_copilot.diagnose import diagnose_path
+
+    monitor = _with_monitor(args)
+    try:
+        path = Path(args.path)
+        if not path.is_file():
+            print(f"Image not found: {path}", file=sys.stderr)
+            return 2
+        result = diagnose_path(monitor, path)
+        print(result["summary"])
+        print(f"sent={result['sent']}")
+        return 0
+    finally:
+        monitor.store.close()
+
+
+def _mcp(args: argparse.Namespace) -> int:
+    from homelab_copilot.mcp_server import serve_stdio
+
+    monitor = _with_monitor(args)
+    try:
+        serve_stdio(monitor)
+        return 0
+    finally:
+        monitor.store.close()
+
+
+def _eval(args: argparse.Namespace) -> int:
+    from homelab_copilot.evals import live_available, run_mock_evals
+
+    monitor = _with_monitor(args)
+    try:
+        results = run_mock_evals(monitor)
+        failed = [item for item in results if not item.passed]
+        for item in results:
+            print(f"{'PASS' if item.passed else 'FAIL'} {item.case_id} {item.detail}")
+        if args.live and not live_available():
+            print("Live Grok eval skipped: XAI_API_KEY is not set.")
+        return 1 if failed else 0
     finally:
         monitor.store.close()
 

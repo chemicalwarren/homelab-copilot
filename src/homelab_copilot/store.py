@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from homelab_copilot.models import Alert, AlertEvent, RuleMatch, Snapshot
-from homelab_copilot.util import isoformat, json_dumps, parse_iso
+from homelab_copilot.util import isoformat, json_dumps, parse_iso, utcnow
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshots (
@@ -49,8 +49,16 @@ CREATE TABLE IF NOT EXISTS ai_cache (
     payload TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status);
 CREATE INDEX IF NOT EXISTS idx_events_at ON alert_events(at);
+CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);
 """
 
 
@@ -193,6 +201,33 @@ class Store:
                 at=parse_iso(str(row["at"])),
                 message=str(row["message"]),
             )
+            for row in rows
+        ]
+
+    def add_audit(self, actor: str, action: str, detail: str, at: datetime | None = None) -> int:
+        moment = at or utcnow()
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO audit_log (at, actor, action, detail) VALUES (?, ?, ?, ?)",
+                (isoformat(moment), actor, action, detail),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid or 0)
+
+    def audit_entries(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "id": int(row["id"]),
+                "at": str(row["at"]),
+                "actor": str(row["actor"]),
+                "action": str(row["action"]),
+                "detail": str(row["detail"]),
+            }
             for row in rows
         ]
 

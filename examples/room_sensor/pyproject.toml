@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.26.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "homelab-copilot-room-sensor"
+version = "0.1.0"
+description = "Example Homelab Copilot collector plugin."
+requires-python = ">=3.11"
+dependencies = ["homelab-copilot"]
+
+[project.entry-points."homelab_copilot.collectors"]
+room_sensor = "room_sensor:RoomSensorCollector"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]

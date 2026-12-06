@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.responses import Response
@@ -66,7 +66,9 @@ def create_app(settings: Settings | None = None, monitor: Monitor | None = None)
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         expected = request.app.state.auth_token
-        if expected and request.url.path.startswith("/api/"):
+        path = request.url.path
+        protected = path.startswith("/api/") or path == "/metrics"
+        if expected and protected:
             header = request.headers.get("authorization", "")
             supplied = header[7:].strip() if header.lower().startswith("bearer ") else ""
             if not _token_ok(supplied, str(expected)):
@@ -85,6 +87,40 @@ def create_app(settings: Settings | None = None, monitor: Monitor | None = None)
     def history(request: Request) -> Response:
         return _html(request, "history.html", page="history")
 
+    @app.get("/triage", response_class=HTMLResponse)
+    def triage_page(request: Request) -> Response:
+        from homelab_copilot.triage import triage as build_triage
+
+        return _html(request, "triage.html", page="triage", triage=build_triage(_monitor(request)))
+
+    @app.get("/digest", response_class=HTMLResponse)
+    def digest_page(request: Request) -> Response:
+        from homelab_copilot.digest import weekly_digest
+
+        return _html(
+            request,
+            "digest.html",
+            page="digest",
+            digest_markdown=weekly_digest(_monitor(request)),
+        )
+
+    @app.get("/audit", response_class=HTMLResponse)
+    def audit_page(request: Request) -> Response:
+        return _html(
+            request,
+            "audit.html",
+            page="audit",
+            audit_rows=_monitor(request).store.audit_entries(),
+        )
+
+    @app.get("/metrics")
+    def metrics(request: Request) -> PlainTextResponse:
+        from homelab_copilot.metrics_prom import render_prometheus
+
+        monitor = _monitor(request)
+        body = render_prometheus(monitor.latest, monitor.open_alerts())
+        return PlainTextResponse(body, media_type="text/plain; version=0.0.4; charset=utf-8")
+
     @app.get("/partials/status", response_class=HTMLResponse)
     def partial_status(request: Request) -> Response:
         return _html(request, "partials/status.html", page="dashboard")
@@ -97,6 +133,32 @@ def create_app(settings: Settings | None = None, monitor: Monitor | None = None)
     def partial_explain(request: Request, alert_id: int) -> Response:
         explanation = _explain(request, alert_id)
         return _html(request, "partials/explain.html", page="dashboard", explanation=explanation)
+
+    @app.post("/partials/alerts/{alert_id}/investigate", response_class=HTMLResponse)
+    def partial_investigate(request: Request, alert_id: int) -> Response:
+        runbook = _investigate(request, alert_id)
+        return _html(
+            request,
+            "partials/runbook.html",
+            page="dashboard",
+            runbook=runbook,
+            alert_id=alert_id,
+        )
+
+    @app.post("/partials/alerts/{alert_id}/recap", response_class=HTMLResponse)
+    def partial_recap(request: Request, alert_id: int) -> Response:
+        from homelab_copilot.recap import incident_recap
+
+        monitor = _monitor(request)
+        alert = monitor.store.get_alert(alert_id)
+        if alert is None:
+            raise HTTPException(status_code=404, detail="alert not found")
+        return _html(
+            request,
+            "partials/recap.html",
+            page="dashboard",
+            recap_text=incident_recap(monitor, alert),
+        )
 
     @app.post("/partials/chat", response_class=HTMLResponse)
     async def partial_chat(request: Request) -> Response:
@@ -126,6 +188,58 @@ def create_app(settings: Settings | None = None, monitor: Monitor | None = None)
     @app.post("/api/alerts/{alert_id}/explain")
     def api_explain(request: Request, alert_id: int) -> dict[str, object]:
         return _explain(request, alert_id).to_dict()
+
+    @app.get("/api/alerts/{alert_id}/explain/stream")
+    def api_explain_stream(request: Request, alert_id: int) -> StreamingResponse:
+        return StreamingResponse(
+            _explain_chunks(request, alert_id),
+            media_type="text/event-stream",
+        )
+
+    @app.post("/api/alerts/{alert_id}/investigate")
+    def api_investigate(request: Request, alert_id: int) -> dict[str, object]:
+        body: dict[str, object] = _investigate(request, alert_id).to_dict()
+        return body
+
+    @app.post("/api/alerts/{alert_id}/approve")
+    async def api_approve(request: Request, alert_id: int) -> dict[str, str]:
+        step = await _read_step(request)
+        monitor = _monitor(request)
+        alert = monitor.store.get_alert(alert_id)
+        if alert is None:
+            raise HTTPException(status_code=404, detail="alert not found")
+        from homelab_copilot.agent.runner import Investigator
+
+        try:
+            return Investigator(monitor).approve(alert, step)
+        except IndexError as exc:
+            raise HTTPException(status_code=404, detail="step not found") from exc
+
+    @app.post("/api/alerts/{alert_id}/recap")
+    def api_recap(request: Request, alert_id: int) -> dict[str, str]:
+        from homelab_copilot.recap import incident_recap
+
+        monitor = _monitor(request)
+        alert = monitor.store.get_alert(alert_id)
+        if alert is None:
+            raise HTTPException(status_code=404, detail="alert not found")
+        return {"text": incident_recap(monitor, alert), "posted": "false"}
+
+    @app.post("/api/diagnose")
+    async def api_diagnose(request: Request) -> dict[str, object]:
+        from homelab_copilot.diagnose import diagnose_image
+
+        form = await request.form()
+        upload = form.get("image")
+        if upload is None or not hasattr(upload, "read"):
+            raise HTTPException(status_code=400, detail="image is required")
+        data = await upload.read()
+        name = str(getattr(upload, "filename", "") or "shot.png")
+        suffix = "." + name.rsplit(".", 1)[-1] if "." in name else ".png"
+        try:
+            return diagnose_image(_monitor(request), data, suffix=suffix)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/chat")
     async def api_chat(request: Request) -> dict[str, str]:
@@ -159,6 +273,54 @@ def _monitor(request: Request) -> Monitor:
     if not isinstance(monitor, Monitor):
         raise HTTPException(status_code=500, detail="monitor is not ready")
     return monitor
+
+
+def _investigate(request: Request, alert_id: int):  # type: ignore[no-untyped-def]
+    from homelab_copilot.agent.runner import Investigator
+
+    monitor = _monitor(request)
+    alert = monitor.store.get_alert(alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="alert not found")
+    return Investigator(monitor).investigate(alert)
+
+
+def _explain_chunks(request: Request, alert_id: int):  # type: ignore[no-untyped-def]
+    monitor = _monitor(request)
+    alert = monitor.store.get_alert(alert_id)
+    if alert is None:
+        yield "data: alert not found\n\n"
+        return
+    if monitor.ai.mode != "grok":
+        text = monitor.explain_alert(alert).summary
+        for word in text.split(" "):
+            yield f"data: {word} \n\n"
+        return
+    from homelab_copilot.ai.grok import GrokClient
+    from homelab_copilot.ai.prompts import SYSTEM_EXPLAIN, build_context, explain_user
+    from homelab_copilot.ai.redact import Redactor
+    from homelab_copilot.config import env_value
+
+    prompt = Redactor().redact(
+        explain_user(alert, build_context(monitor.latest.metrics if monitor.latest else {}, []))
+    )
+    client = GrokClient(monitor.settings, env_value("XAI_API_KEY") or "")
+    try:
+        for chunk in client.stream_text(SYSTEM_EXPLAIN, prompt):
+            yield f"data: {chunk}\n\n"
+    except Exception:
+        yield "data: stream failed\n\n"
+
+
+async def _read_step(request: Request) -> int:
+    content_type = request.headers.get("content-type", "")
+    if "application/json" in content_type:
+        payload = await request.json()
+        raw = payload.get("step") if isinstance(payload, dict) else 0
+    else:
+        form = await request.form()
+        raw = form.get("step") or 0
+    return int(str(raw))
 
 
 def _explain(request: Request, alert_id: int) -> Explanation:

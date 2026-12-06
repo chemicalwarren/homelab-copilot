@@ -11,6 +11,7 @@ from homelab_copilot.collectors.system import SystemCollector
 from homelab_copilot.collectors.systemd import SystemdCollector
 from homelab_copilot.collectors.tailscale import TailscaleCollector
 from homelab_copilot.config import Settings
+from homelab_copilot.plugins import iter_plugin_collectors
 
 
 def build_collectors(settings: Settings) -> list[Collector]:
@@ -35,4 +36,7 @@ def build_collectors(settings: Settings) -> list[Collector]:
         collectors.append(TailscaleCollector(timeout=chosen.tailscale.timeout_seconds))
     if chosen.docker.enabled:
         collectors.append(DockerCollector(timeout=chosen.docker.timeout_seconds))
+    if settings.plugins.enabled:
+        allowed = settings.plugins.allow or None
+        collectors.extend(iter_plugin_collectors(allowed))
     return collectors

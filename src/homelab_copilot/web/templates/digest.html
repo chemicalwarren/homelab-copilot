@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Digest · Homelab Copilot{% endblock %}
+{% block body %}
+<section class="panel">
+  <header class="panel-head"><h2>Weekly digest</h2></header>
+  <pre class="tool-trace">{{ digest_markdown }}</pre>
+</section>
+{% endblock %}

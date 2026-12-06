@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "homelab-copilot"
-version = "0.1.0"
-description = "Self-hosted health monitor for small Linux servers, with plain-English alert explanations from Grok."
+version = "0.2.0"
+description = "Self-hosted homelab monitor with a read-only Grok agent, MCP server, and plain-English runbooks."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

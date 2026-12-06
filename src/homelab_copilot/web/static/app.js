@@ -6,6 +6,16 @@
   document.body.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const investigate = target.closest("[data-investigate]");
+    if (investigate instanceof HTMLButtonElement) {
+      loadPanel(investigate, "investigate", "/partials/alerts/");
+      return;
+    }
+    const recap = target.closest("[data-recap]");
+    if (recap instanceof HTMLButtonElement) {
+      loadPanel(recap, "recap", "/partials/alerts/");
+      return;
+    }
     const button = target.closest("[data-explain]");
     if (!(button instanceof HTMLButtonElement)) return;
     const id = button.getAttribute("data-explain");
@@ -75,6 +85,29 @@
       replace("#status", "/partials/status");
       replace("#alerts-list", "/partials/alerts");
     }, 15000);
+  }
+
+  function loadPanel(button, kind, prefix) {
+    const id = button.getAttribute("data-" + kind);
+    const panel = document.getElementById("explain-" + id);
+    if (!panel) return;
+    button.disabled = true;
+    fetch(prefix + id + "/" + kind, { method: "POST" })
+      .then((response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        return response.text();
+      })
+      .then((html) => {
+        panel.innerHTML = html;
+        panel.hidden = false;
+      })
+      .catch(() => {
+        panel.hidden = false;
+        panel.innerHTML = "<p class=\"notice\">That request did not complete.</p>";
+      })
+      .finally(() => {
+        button.disabled = false;
+      });
   }
 
   function replace(selector, url) {

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Triage · Homelab Copilot{% endblock %}
+{% block body %}
+<section class="panel">
+  <header class="panel-head"><h2>Journal triage</h2><p>{{ triage.source }}</p></header>
+  <p>{{ triage.summary }}</p>
+  {% if triage.clusters %}
+  <ul class="history">
+    {% for item in triage.clusters %}
+    <li><span class="sev">{{ item.count }}</span><div><strong>{{ item.service }}</strong><p>{{ item.sample }}</p></div></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No clustered error lines.</p>
+  {% endif %}
+</section>
+{% endblock %}

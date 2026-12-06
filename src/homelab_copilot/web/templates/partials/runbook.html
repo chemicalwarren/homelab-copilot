@@ -1,0 +1,23 @@
+<div class="runbook">
+  <p class="risk risk-{{ runbook.risk }}">risk {{ runbook.risk }} · {{ runbook.source }}</p>
+  <p>{{ runbook.summary }}</p>
+  {% for step in runbook.steps %}
+  <article class="step {% if step.needs_approval %}mutating{% endif %}">
+    <h4>{{ loop.index }}. {{ step.title }}</h4>
+    <p>{{ step.detail }}</p>
+    {% if step.command %}<p class="meta">{{ step.command }}</p>{% endif %}
+    {% if step.needs_approval %}
+    <p class="notice">This would change the system. It is not run automatically.</p>
+    <form method="post" action="/api/alerts/{{ alert_id }}/approve">
+      <input type="hidden" name="step" value="{{ loop.index0 }}">
+      <button type="submit">Record approval (does not execute)</button>
+    </form>
+    {% endif %}
+    {% if step.rollback %}<p class="meta">Rollback: {{ step.rollback }}</p>{% endif %}
+  </article>
+  {% endfor %}
+  {% if runbook.rollback %}<p class="meta">Plan rollback: {{ runbook.rollback }}</p>{% endif %}
+  {% if runbook.tool_trace %}
+  <p class="tool-trace">{% for call in runbook.tool_trace %}{{ call.tool }}{% if not call.executed %} refused{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
+</div>

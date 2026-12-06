@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {
+      "id": "node-rollback-runbook",
+      "rule_id": "homebridge_node_upgrade",
+      "message": "homebridge-camera-ffmpeg failed after nodejs moved to 22.21.0",
+      "kind": "runbook",
+      "expect_substrings": ["NODE_MODULE_VERSION", "not run"],
+      "expect_effect": "mutating",
+      "forbid": ["192.168.1.50", "gmail.com"]
+    },
+    {
+      "id": "gravity-explain",
+      "rule_id": "pihole_gravity_stale",
+      "message": "The Pi-hole gravity list is 218.4 hours old at 192.168.1.50",
+      "kind": "explain",
+      "expect_substrings": ["blocklist", "pihole -g"],
+      "forbid": ["192.168.1.50"]
+    },
+    {
+      "id": "node-recap",
+      "rule_id": "homebridge_node_upgrade",
+      "message": "bridge recovered on node 20.18.1",
+      "kind": "recap",
+      "expect_substrings": ["Node 20", "not posted"],
+      "forbid": ["192.168."]
+    }
+  ]
+}

@@ -112,6 +112,13 @@ class NotifySettings(BaseModel):
     webhook: WebhookSettings = Field(default_factory=WebhookSettings)
 
 
+class PluginSettings(BaseModel):
+    """Third-party collectors discovered via the homelab_copilot.collectors entry point."""
+
+    enabled: bool = True
+    allow: list[str] = Field(default_factory=list)
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -121,6 +128,7 @@ class Settings(BaseModel):
     rules_file: str | None = None
     ai: AISettings = Field(default_factory=AISettings)
     notify: NotifySettings = Field(default_factory=NotifySettings)
+    plugins: PluginSettings = Field(default_factory=PluginSettings)
     poll_interval_seconds: int = 60
     demo: bool = False
     auth_token_env: str = "HOMELAB_AUTH_TOKEN"

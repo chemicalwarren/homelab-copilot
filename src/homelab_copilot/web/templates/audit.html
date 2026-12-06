@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Audit · Homelab Copilot{% endblock %}
+{% block body %}
+<section class="panel">
+  <header class="panel-head"><h2>Audit log</h2><p>Tool calls, refusals, and approvals. Nothing here was executed if it would change the host.</p></header>
+  {% if not audit_rows %}
+  <p class="empty">No audit rows yet.</p>
+  {% else %}
+  <ol class="events">
+    {% for row in audit_rows %}
+    <li><span class="kind">{{ row.action }}</span><time>{{ row.at }}</time><span>{{ row.detail }}</span></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+{% endblock %}
