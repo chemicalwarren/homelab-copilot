@@ -1,0 +1,144 @@
+# Default thresholds for a small always-on home server.
+# A rule is skipped when its metric is missing, so absent services do not alert.
+rules:
+  - id: cpu_high
+    title: High CPU
+    description: CPU percent is above the threshold on the latest sample.
+    metric: system.cpu_percent
+    operator: gt
+    threshold: 90
+    severity: warning
+    cooldown_seconds: 900
+    message: "CPU usage is {value}% (threshold {threshold}%)."
+
+  - id: memory_high
+    title: High memory
+    metric: system.memory_percent
+    operator: gt
+    threshold: 90
+    severity: warning
+    cooldown_seconds: 900
+    message: "Memory usage is {value}% (threshold {threshold}%)."
+
+  - id: disk_high
+    title: Disk is filling up
+    metric: system.disk_percent
+    operator: gt
+    threshold: 85
+    severity: warning
+    cooldown_seconds: 3600
+    message: "Disk {metric} is {value}% full (threshold {threshold}%)."
+
+  - id: temperature_high
+    title: Board temperature is high
+    metric: system.temperature_c
+    operator: gt
+    threshold: 80
+    severity: critical
+    cooldown_seconds: 600
+    message: "Temperature is {value}°C (threshold {threshold}°C)."
+
+  - id: throttled
+    title: CPU is throttled
+    metric: system.throttled
+    operator: eq
+    threshold: true
+    severity: warning
+    cooldown_seconds: 900
+    message: "The CPU is currently throttled. Check power and temperature."
+
+  - id: service_inactive
+    title: Service {item} is down
+    kind: each
+    items: systemd.inactive_units
+    severity: critical
+    cooldown_seconds: 300
+    message: "systemd unit {item} is installed but not active."
+
+  - id: apt_pending
+    title: Many package updates are waiting
+    metric: apt.pending_count
+    operator: gt
+    threshold: 25
+    severity: info
+    cooldown_seconds: 86400
+    message: "{value} packages can be upgraded (threshold {threshold})."
+
+  - id: package_held
+    title: Package {item} is held
+    kind: each
+    items: apt.held
+    severity: info
+    cooldown_seconds: 86400
+    message: "Package {item} is held with apt-mark and will not be upgraded."
+
+  - id: pihole_blocking_off
+    title: Pi-hole blocking is off
+    metric: pihole.blocking
+    operator: eq
+    threshold: false
+    severity: critical
+    cooldown_seconds: 300
+    message: "Pi-hole DNS blocking is disabled."
+
+  - id: pihole_gravity_stale
+    title: Pi-hole gravity is stale
+    metric: pihole.gravity_age_hours
+    operator: gt
+    threshold: 168
+    severity: warning
+    cooldown_seconds: 86400
+    message: "The Pi-hole gravity list is {value} hours old (threshold {threshold} hours)."
+
+  - id: homebridge_down
+    title: Homebridge is down
+    metric: homebridge.running
+    operator: eq
+    threshold: false
+    severity: critical
+    cooldown_seconds: 300
+    message: "Homebridge status is not up."
+
+  - id: homebridge_node_incompatible
+    title: Homebridge Node.js is unsupported
+    metric: homebridge.incompatible
+    operator: eq
+    threshold: true
+    severity: critical
+    cooldown_seconds: 3600
+    message: "Homebridge is running an incompatible Node.js major ({value})."
+
+  - id: tailscale_down
+    title: Tailscale is not running
+    metric: tailscale.backend_state
+    operator: neq
+    threshold: Running
+    severity: critical
+    cooldown_seconds: 300
+    message: "Tailscale backend state is {value}, not Running."
+
+  - id: tailscale_key_expiry
+    title: Tailscale node key expires soon
+    metric: tailscale.key_expiry_days
+    operator: lt
+    threshold: 14
+    severity: warning
+    cooldown_seconds: 86400
+    message: "This node's Tailscale key expires in {value} days."
+
+  - id: tailscale_peer_offline
+    title: Tailscale peer {item} is offline
+    kind: each
+    items: tailscale.offline_peers
+    severity: warning
+    cooldown_seconds: 3600
+    message: "Tailscale peer {item} is offline."
+
+  - id: docker_unhealthy
+    title: A container is unhealthy
+    metric: docker.unhealthy_count
+    operator: gt
+    threshold: 0
+    severity: warning
+    cooldown_seconds: 900
+    message: "{value} Docker container(s) report unhealthy."
