@@ -1,0 +1,112 @@
+[build-system]
+requires = ["hatchling>=1.26.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "homelab-copilot"
+version = "0.1.0"
+description = "Self-hosted health monitor for small Linux servers, with plain-English alert explanations from Grok."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "the repository author" }]
+keywords = ["homelab", "raspberry-pi", "monitoring", "fastapi", "grok", "xai"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Web Environment",
+  "Framework :: FastAPI",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: System :: Monitoring",
+]
+dependencies = [
+  "fastapi>=0.115.6",
+  "httpx>=0.28.1",
+  "jinja2>=3.1.4",
+  "psutil>=6.1.1",
+  "pydantic>=2.10.4",
+  "python-multipart>=0.0.18",
+  "pyyaml>=6.0.2",
+  "uvicorn>=0.34.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "mypy>=1.14.1",
+  "pre-commit>=4.0.1",
+  "pytest>=8.3.4",
+  "pytest-cov>=6.0.0",
+  "respx>=0.22.0",
+  "ruff>=0.8.6",
+  "types-PyYAML>=6.0.12.20241230",
+]
+
+[project.scripts]
+homelab-copilot = "homelab_copilot.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/chemicalwarren/homelab-copilot"
+Documentation = "https://github.com/chemicalwarren/homelab-copilot/tree/main/docs"
+Changelog = "https://github.com/chemicalwarren/homelab-copilot/blob/main/CHANGELOG.md"
+Issues = "https://github.com/chemicalwarren/homelab-copilot/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/homelab_copilot"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/homelab_copilot", "README.md", "LICENSE", "deploy/config.example.yaml"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# User-facing explanation strings are prose, not code, and the formatter does not wrap them.
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["homelab_copilot"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+packages = ["homelab_copilot"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+no_implicit_optional = true
+strict_equality = true
+warn_redundant_casts = true
+warn_unused_configs = true
+pretty = true
+
+[[tool.mypy.overrides]]
+module = "psutil"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=homelab_copilot --cov-report=term-missing --cov-fail-under=85"
+
+[tool.coverage.run]
+source = ["homelab_copilot"]
+branch = false
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_lines = [
+  "pragma: no cover",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]
