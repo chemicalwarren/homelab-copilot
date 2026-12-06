@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}Homelab Copilot{% endblock %}</title>
+  <link rel="icon" href="{{ static_base }}/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ static_base }}/app.css">
+</head>
+<body>
+  <div class="shell" data-app data-mode="{{ mode }}">
+    <header class="top">
+      <a class="brand" href="{{ nav_dashboard }}">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M5 14.5 16 5l11 9.5V27H5Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <circle cx="16" cy="19" r="2.3" class="lamp"/>
+        </svg>
+        <span>
+          <strong>Homelab Copilot</strong>
+          <em>Local monitor for a small Linux server</em>
+        </span>
+      </a>
+      <nav>
+        <a href="{{ nav_dashboard }}" {% if page == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>
+        <a href="{{ nav_history }}" {% if page == "history" %}aria-current="page"{% endif %}>History</a>
+      </nav>
+      <div class="identity">
+        <p>{{ identity }}</p>
+        <p class="meta">
+          {% if kernel %}{{ kernel }} · {{ arch }}{% endif %}
+          {% if address %} · {{ address }}{% endif %}
+          · sampled {{ collected_label }}
+        </p>
+      </div>
+      <p class="badge {% if badge.startswith('Grok') %}live{% elif badge == 'AI off' %}off{% else %}mock{% endif %}">{{ badge }}</p>
+    </header>
+    {% block body %}{% endblock %}
+    <footer class="foot">
+      <span>Homelab Copilot {{ version }}</span>
+      <span>{{ notice or "Explanations are generated on request." }}</span>
+    </footer>
+  </div>
+  {% if static_replies_json %}
+  <script id="static-replies" type="application/json">{{ static_replies_json | safe }}</script>
+  {% endif %}
+  <script src="{{ static_base }}/app.js"></script>
+</body>
+</html>

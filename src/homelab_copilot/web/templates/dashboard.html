@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Homelab Copilot{% endblock %}
+{% block body %}
+{% if story %}
+<section class="story">
+  <div>
+    <p class="kicker">{{ story.kicker }}</p>
+    <h1>{{ story.title }}</h1>
+    <p>{{ story.summary }}</p>
+  </div>
+  <ol class="timeline">
+    {% for item in story.timeline %}
+    <li><time>{{ item.when }}</time><span>{{ item.label }}</span></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+<div id="status">
+  {% include "partials/status.html" %}
+</div>
+<div class="split">
+  <section class="panel" id="alerts">
+    <header class="panel-head">
+      <h2>Alerts</h2>
+      <p>{{ alerts | length }} open</p>
+    </header>
+    <div id="alerts-list">
+      {% include "partials/alerts.html" %}
+    </div>
+  </section>
+  <section class="panel chat">
+    <header class="panel-head">
+      <h2>Ask</h2>
+      <p>About this snapshot</p>
+    </header>
+    <div class="chat-log" data-chat-log>
+      <div class="bubble copilot">Ask about CPU, disk, Pi-hole, Tailscale, or the Homebridge Node rollback.</div>
+    </div>
+    <form data-chat-form action="{{ nav_dashboard }}" method="post">
+      <label class="sr" for="question">Question</label>
+      <input id="question" name="message" type="text" maxlength="500" placeholder="Why is gravity stale?" autocomplete="off" required>
+      <button type="submit">Ask</button>
+    </form>
+  </section>
+</div>
+<noscript><p class="noscript">Explanations and chat need the small script in this page. The readings above are still the latest sample.</p></noscript>
+{% endblock %}
