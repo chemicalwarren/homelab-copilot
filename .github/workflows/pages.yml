@@ -42,7 +42,7 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "Pages is not enabled. The site was built and this job will not deploy."
           fi
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.pages.outputs.enabled == 'true'
         with:
           path: site
