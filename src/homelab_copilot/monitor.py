@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any
 
 from homelab_copilot.ai.service import CopilotAI
 from homelab_copilot.collectors.base import Collector, failed, promote_metrics
@@ -47,6 +48,7 @@ class Monitor:
         self.ai = ai
         self.notifiers = notifiers
         self.latest: Snapshot | None = None
+        self.transcript: list[dict[str, Any]] = []
 
     def collect_once(self) -> Snapshot:
         results = {}

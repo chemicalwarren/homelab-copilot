@@ -7,7 +7,7 @@
 services:
   homelab-copilot:
     build: .
-    image: homelab-copilot:0.2.0
+    image: homelab-copilot:0.3.0
     restart: unless-stopped
     ports:
       - "8787:8787"

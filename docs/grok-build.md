@@ -10,14 +10,15 @@ The client in `src/homelab_copilot/ai/grok.py` talks to `https://api.x.ai/v1/res
 | --- | --- | --- |
 | Function tools | Agent investigation | [Function calling and structured outputs](https://docs.x.ai/developers/model-capabilities/text/structured-outputs) |
 | JSON schema | Runbook, triage, screenshot diagnosis | same page, `text.format.type = json_schema` |
-| Streaming | `GET /api/alerts/{id}/explain/stream` and the agent loop | [Streaming](https://docs.x.ai/developers/tools/streaming-and-sync) |
+| Streaming | Dashboard chat, the investigate view, and `GET /api/alerts/{id}/explain/stream` | [Streaming](https://docs.x.ai/developers/tools/streaming-and-sync) |
+| Encrypted reasoning | Each Responses call asks for `reasoning.encrypted_content` and sends the previous output items back | [Best practices](https://docs.x.ai/developers/model-capabilities/text/best-practices) |
 | Image input | `homelab-copilot diagnose-image` | [Image understanding](https://docs.x.ai/developers/model-capabilities/images/understanding) |
 
 Nothing in CI calls the API. `homelab-copilot eval` checks golden cases against the mock provider. Add `--live` only on a machine where you have exported `XAI_API_KEY`.
 
 ## Grok Build and Grok Bot
 
-Both can attach a local stdio MCP server. The example config is [examples/mcp.json](../examples/mcp.json):
+Both can attach a local stdio MCP server. The recipe is [examples/grok-bot](https://github.com/chemicalwarren/homelab-copilot/tree/main/examples/grok-bot). A shorter config is [examples/mcp.json](https://github.com/chemicalwarren/homelab-copilot/blob/main/examples/mcp.json):
 
 ```json
 {
@@ -32,7 +33,7 @@ Both can attach a local stdio MCP server. The example config is [examples/mcp.js
 
 The server exposes `homelab_status`, `list_alerts`, and `explain_alert`, plus `homelab://status` and `homelab://alerts`. Every tool is read-only. Point the command at a real config with `--config` when you leave the demo.
 
-Grok Build can also edit this repository. [AGENTS.md](../AGENTS.md) is the note for that agent: what not to break, and how to run the checks.
+Grok Build can also edit this repository. [AGENTS.md](https://github.com/chemicalwarren/homelab-copilot/blob/main/AGENTS.md) is the note for that agent: what not to break, and how to run the checks.
 
 ## Sharing on X
 

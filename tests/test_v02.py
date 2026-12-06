@@ -106,12 +106,13 @@ def test_grok_agent_stream_uses_tools_and_schema(
     first = json.dumps(
         {
             "output": [
+                {"type": "reasoning", "encrypted_content": "enc-1"},
                 {
                     "type": "function_call",
                     "name": "journal_tail",
                     "call_id": "call-1",
                     "arguments": json.dumps({"unit": "pihole-FTL.service"}),
-                }
+                },
             ]
         }
     )
@@ -125,10 +126,12 @@ def test_grok_agent_stream_uses_tools_and_schema(
         assert payload["stream"] is True
         assert payload["tools"][0]["type"] == "function"
         assert payload["text"]["format"]["type"] == "json_schema"
+        assert payload["include"] == ["reasoning.encrypted_content"]
         assert "super-secret-key" not in raw
         if "function_call_output" in raw:
             assert "192.168.1.50" not in raw
             assert "[ip-" in raw
+            assert "enc-1" in raw
             body = sse
         else:
             body = as_sse(json.loads(first))
@@ -348,6 +351,143 @@ def test_more_edges(demo_monitor: Monitor, monkeypatch: pytest.MonkeyPatch) -> N
         ).stream_text("system", "user")
     )
     assert chunks == ["Hello"]
+
+
+def test_stdio_loop_and_image_grok(demo_monitor: Monitor, monkeypatch: pytest.MonkeyPatch) -> None:
+    from io import StringIO
+
+    from homelab_copilot.ai.grok import GrokClient
+    from homelab_copilot.diagnose import diagnose_image
+    from homelab_copilot.mcp_server import serve_stdio
+
+    def frame(payload: dict[str, object]) -> str:
+        body = json.dumps(payload)
+        return f"Content-Length: {len(body.encode())}\r\n\r\n{body}"
+
+    incoming = StringIO(
+        frame({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        + frame({"jsonrpc": "2.0", "id": 2, "method": "ping"})
+        + frame(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "explain_alert", "arguments": {"alert_id": 1}},
+            }
+        )
+    )
+    outgoing = StringIO()
+    serve_stdio(demo_monitor, incoming, outgoing)
+    text = outgoing.getvalue()
+    assert "homelab-copilot" in text
+    assert text.count("Content-Length:") == 3
+    with pytest.raises(ValueError, match="4 MB"):
+        diagnose_image(demo_monitor, b"x" * 4_000_001)
+
+    def fake_respond(self: GrokClient, *args: object, **kwargs: object) -> dict[str, str]:
+        image = str(kwargs.get("image_data_url") or "")
+        assert image.startswith("data:image/png;base64,")
+        return {
+            "output_text": json.dumps(
+                {
+                    "summary": "A traceback.",
+                    "likely_causes": ["plugin"],
+                    "safe_checks": ["journalctl"],
+                }
+            )
+        }
+
+    monkeypatch.setattr(GrokClient, "respond", fake_respond)
+    monkeypatch.setenv("XAI_API_KEY", "super-secret-key")
+    demo_monitor.settings.demo = False
+    demo_monitor.settings.ai = AISettings(enabled=True, provider="grok")
+    found = diagnose_image(demo_monitor, PNG, suffix=".png")
+    assert found["sent"] is True
+    assert found["summary"] == "A traceback."
+    assert PNG not in " ".join(row["detail"] for row in demo_monitor.store.audit_entries()).encode()
+
+
+def test_dashboard_streams(demo_monitor: Monitor) -> None:
+    app = create_app(monitor=demo_monitor)
+    with TestClient(app) as client:
+        chat = client.post("/api/chat/stream", data={"message": "how is the temperature?"})
+        assert chat.status_code == 200
+        assert chat.text.count("data:") > 2
+        alert_id = demo_monitor.open_alerts()[0].id
+        streamed = client.post(f"/api/alerts/{alert_id}/investigate/stream")
+        assert "event: token" in streamed.text
+        assert "event: runbook" in streamed.text
+        assert "not run" in streamed.text or "read_only" in streamed.text
+
+
+def test_live_agent_keeps_encrypted_reasoning(
+    demo_monitor: Monitor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    node = next(
+        item
+        for item in demo_monitor.store.recent_alerts()
+        if item.rule_id == "homebridge_node_upgrade"
+    )
+    from homelab_copilot.ai.grok import GrokClient
+
+    def fake_iter(self: GrokClient, items: list[dict[str, object]], **kwargs: object):  # type: ignore[no-untyped-def]
+        del self, kwargs
+        pending = not any(
+            isinstance(item, dict) and item.get("type") == "function_call_output" for item in items
+        )
+        if pending:
+            yield {"type": "response.output_text.delta", "delta": "Checking "}
+            yield {
+                "type": "response.completed",
+                "response": {
+                    "output": [
+                        {"type": "reasoning", "encrypted_content": "enc-live"},
+                        {
+                            "type": "function_call",
+                            "name": "service_status",
+                            "call_id": "c-live",
+                            "arguments": json.dumps({"unit": "homebridge.service"}),
+                        },
+                    ]
+                },
+            }
+            return
+        assert any(
+            isinstance(item, dict) and item.get("encrypted_content") == "enc-live" for item in items
+        )
+        yield {"type": "response.output_text.delta", "delta": "Done "}
+        yield {
+            "type": "response.completed",
+            "response": {
+                "output_text": json.dumps(
+                    {
+                        "summary": "Service is up.",
+                        "risk": "low",
+                        "rollback": "No change was applied.",
+                        "steps": [
+                            {
+                                "title": "Status",
+                                "detail": "Read only.",
+                                "effect": "read_only",
+                                "command": "systemctl show homebridge",
+                                "rollback": "",
+                            }
+                        ],
+                    }
+                ),
+                "output": [],
+            },
+        }
+
+    monkeypatch.setattr(GrokClient, "iter_events", fake_iter)
+    monkeypatch.setenv("XAI_API_KEY", "super-secret-key")
+    demo_monitor.settings.demo = False
+    demo_monitor.settings.ai = AISettings(enabled=True, provider="grok")
+    from homelab_copilot.agent.runner import Investigator
+
+    events = list(Investigator(demo_monitor).iter_events(node))
+    assert any(item["event"] == "tool" for item in events)
+    assert events[-1]["event"] == "runbook"
 
 
 def test_mcp_initialize(demo_monitor: Monitor) -> None:

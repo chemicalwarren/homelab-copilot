@@ -16,4 +16,4 @@ Tools:
 
 Resources: `homelab://status`, `homelab://alerts`.
 
-Each call is appended to the audit log. See [examples/mcp.json](../examples/mcp.json) and [Built with Grok Build](grok-build.md).
+Each call is appended to the audit log. See [examples/mcp.json](https://github.com/chemicalwarren/homelab-copilot/blob/main/examples/mcp.json), the [Grok Bot recipe](https://github.com/chemicalwarren/homelab-copilot/tree/main/examples/grok-bot), and [Built with Grok Build](grok-build.md).

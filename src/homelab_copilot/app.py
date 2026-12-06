@@ -248,6 +248,21 @@ def create_app(settings: Settings | None = None, monitor: Monitor | None = None)
             "ai": _monitor(request).ai.badge,
         }
 
+    @app.post("/api/chat/stream")
+    async def api_chat_stream(request: Request) -> StreamingResponse:
+        message = await _read_message(request)
+        return StreamingResponse(
+            _chat_chunks(request, message),
+            media_type="text/event-stream",
+        )
+
+    @app.post("/api/alerts/{alert_id}/investigate/stream")
+    def api_investigate_stream(request: Request, alert_id: int) -> StreamingResponse:
+        return StreamingResponse(
+            _investigate_chunks(request, alert_id),
+            media_type="text/event-stream",
+        )
+
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> Response:
         if request.url.path.startswith("/api/") or request.url.path == "/healthz":
@@ -283,6 +298,54 @@ def _investigate(request: Request, alert_id: int):  # type: ignore[no-untyped-de
     if alert is None:
         raise HTTPException(status_code=404, detail="alert not found")
     return Investigator(monitor).investigate(alert)
+
+
+def _chat_chunks(request: Request, message: str):  # type: ignore[no-untyped-def]
+    monitor = _monitor(request)
+    if not message:
+        yield "data: message is required\n\n"
+        return
+    if monitor.ai.mode != "grok":
+        text = monitor.ask(message)
+        monitor.transcript.append({"role": "assistant", "content": text})
+        for word in text.split(" "):
+            if word:
+                yield f"data: {word} \n\n"
+        return
+    from homelab_copilot.ai.grok import GrokClient
+    from homelab_copilot.ai.redact import Redactor
+    from homelab_copilot.config import env_value
+
+    monitor.transcript.append({"role": "user", "content": Redactor().redact(message)})
+    client = GrokClient(monitor.settings, env_value("XAI_API_KEY") or "")
+    try:
+        for event in client.iter_events(monitor.transcript):
+            if str(event.get("type") or "") == "response.output_text.delta":
+                chunk = str(event.get("delta") or "")
+                if chunk:
+                    yield f"data: {chunk}\n\n"
+            elif str(event.get("type") or "") in {"response.completed", "response.incomplete"}:
+                response = event.get("response")
+                output = response.get("output") if isinstance(response, dict) else None
+                if isinstance(output, list):
+                    monitor.transcript.extend(item for item in output if isinstance(item, dict))
+    except Exception:
+        yield "data: stream failed\n\n"
+
+
+def _investigate_chunks(request: Request, alert_id: int):  # type: ignore[no-untyped-def]
+    from homelab_copilot.agent.runner import Investigator
+
+    monitor = _monitor(request)
+    alert = monitor.store.get_alert(alert_id)
+    if alert is None:
+        yield "event: token\ndata: alert not found\n\n"
+        return
+    try:
+        for item in Investigator(monitor).iter_events(alert):
+            yield f"event: {item['event']}\ndata: {item['data']}\n\n"
+    except Exception:
+        yield "event: token\ndata: stream failed\n\n"
 
 
 def _explain_chunks(request: Request, alert_id: int):  # type: ignore[no-untyped-def]

@@ -8,7 +8,11 @@
     if (!(target instanceof Element)) return;
     const investigate = target.closest("[data-investigate]");
     if (investigate instanceof HTMLButtonElement) {
-      loadPanel(investigate, "investigate", "/partials/alerts/");
+      if (staticMode) {
+        loadPanel(investigate, "investigate", "/partials/alerts/");
+      } else {
+        streamInvestigation(investigate);
+      }
       return;
     }
     const recap = target.closest("[data-recap]");
@@ -62,19 +66,19 @@
         appendBubble(log, "copilot", staticReply(question));
         return;
       }
+      const bubble = appendBubble(log, "copilot", "");
       const body = new FormData();
       body.set("message", question);
-      fetch("/partials/chat", { method: "POST", body })
+      fetch("/api/chat/stream", { method: "POST", body })
         .then((response) => {
-          if (!response.ok) throw new Error(String(response.status));
-          return response.text();
-        })
-        .then((html) => {
-          log.insertAdjacentHTML("beforeend", html);
-          log.scrollTop = log.scrollHeight;
+          if (!response.ok || !response.body) throw new Error(String(response.status));
+          return readSse(response.body, (chunk) => {
+            bubble.textContent += chunk;
+            log.scrollTop = log.scrollHeight;
+          });
         })
         .catch(() => {
-          appendBubble(log, "copilot", "The answer could not be loaded.");
+          bubble.textContent = bubble.textContent || "The answer could not be loaded.";
         });
     });
   }
@@ -85,6 +89,81 @@
       replace("#status", "/partials/status");
       replace("#alerts-list", "/partials/alerts");
     }, 15000);
+  }
+
+  function streamInvestigation(button) {
+    const id = button.getAttribute("data-investigate");
+    const panel = document.getElementById("explain-" + id);
+    if (!panel) return;
+    panel.hidden = false;
+    panel.innerHTML = "<p class=\"stream\"></p>";
+    const stream = panel.querySelector(".stream");
+    button.disabled = true;
+    fetch("/api/alerts/" + id + "/investigate/stream", { method: "POST" })
+      .then((response) => {
+        if (!response.ok || !response.body) throw new Error(String(response.status));
+        return readSse(response.body, (chunk, eventName) => {
+          if (eventName === "runbook") {
+            panel.innerHTML = renderRunbook(chunk);
+            return;
+          }
+          if (stream) stream.textContent += chunk;
+        });
+      })
+      .catch(() => {
+        panel.innerHTML = "<p class=\"notice\">The investigation could not be streamed.</p>";
+      })
+      .finally(() => {
+        button.disabled = false;
+      });
+  }
+
+  function renderRunbook(raw) {
+    let book;
+    try {
+      book = JSON.parse(raw);
+    } catch (_error) {
+      return "<p class=\"notice\">The runbook was not valid JSON.</p>";
+    }
+    const steps = (book.steps || []).map((step, index) => {
+      const gate = step.needs_approval
+        ? "<p class=\"notice\">This would change the system. It is not run automatically.</p>"
+        : "";
+      const command = step.command ? "<p class=\"meta\">" + escapeText(step.command) + "</p>" : "";
+      return "<article class=\"step\"><h4>" + (index + 1) + ". " + escapeText(step.title) +
+        "</h4><p>" + escapeText(step.detail) + "</p>" + command + gate + "</article>";
+    }).join("");
+    return "<div class=\"runbook\"><p class=\"risk risk-" + escapeText(book.risk) + "\">risk " +
+      escapeText(book.risk) + " · " + escapeText(book.source) + "</p><p>" +
+      escapeText(book.summary) + "</p>" + steps + "</div>";
+  }
+
+  function escapeText(value) {
+    return String(value || "").replace(/[&<>"]/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"
+    }[char]));
+  }
+
+  async function readSse(body, onData) {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      buffer += decoder.decode(next.value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() || "";
+      for (const block of blocks) {
+        let eventName = "message";
+        const data = [];
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) eventName = line.slice(6).trim();
+          if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+        }
+        if (data.length) onData(data.join("\n"), eventName);
+      }
+    }
   }
 
   function loadPanel(button, kind, prefix) {
@@ -127,6 +206,7 @@
     bubble.textContent = text;
     log.appendChild(bubble);
     log.scrollTop = log.scrollHeight;
+    return bubble;
   }
 
   function staticReply(question) {

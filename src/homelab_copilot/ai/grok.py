@@ -93,6 +93,24 @@ class GrokClient:
             return self._streamed(payload)
         return self._json(payload)
 
+    def iter_events(
+        self,
+        user_input: list[dict[str, Any]] | str,
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        schema_name: str | None = None,
+        schema: dict[str, Any] | None = None,
+    ) -> Iterator[dict[str, Any]]:
+        """Yield SSE events as they arrive, including text deltas."""
+        payload = self._responses_payload(
+            user_input,
+            tools=tools,
+            schema_name=schema_name,
+            schema=schema,
+            stream=True,
+        )
+        yield from self._events(payload)
+
     def stream_text(self, system: str, user: str) -> Iterator[str]:
         """Yield text deltas as the Responses stream arrives."""
         payload = self._responses_payload(
@@ -190,6 +208,10 @@ class GrokClient:
             "temperature": 0.2,
             "input": items,
             "store": False,
+            # Docs: send encrypted reasoning back on the next turn.
+            # https://docs.x.ai/developers/model-capabilities/text/best-practices
+            "include": ["reasoning.encrypted_content"],
+            "reasoning": {"effort": "low"},
         }
         if tools:
             payload["tools"] = tools

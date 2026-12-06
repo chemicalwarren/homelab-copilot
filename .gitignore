@@ -13,6 +13,7 @@ build/
 *.db
 *.sqlite
 site/
+docs/demo/
 .playwright-browsers/
 .python-version
 .DS_Store

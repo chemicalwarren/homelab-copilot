@@ -1,0 +1,43 @@
+site_name: Homelab Copilot
+site_description: A self-hosted Grok copilot for a Raspberry Pi or a small Linux server.
+repo_url: https://github.com/chemicalwarren/homelab-copilot
+repo_name: chemicalwarren/homelab-copilot
+docs_dir: docs
+use_directory_urls: false
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: blue grey
+      accent: teal
+  features:
+    - navigation.instant
+    - navigation.sections
+    - content.code.copy
+nav:
+  - Home: index.md
+  - Architecture: architecture.md
+  - Agent: agent.md
+  - MCP: mcp.md
+  - Plugins: plugins.md
+  - Grok Build: grok-build.md
+  - Configuration: configuration.md
+  - Writing a collector: writing-a-collector.md
+  - Security: security.md
+  - Incidents:
+      - Node.js rollback: incidents/node-rollback.md
+      - Gravity stale (example): incidents/gravity-stale.md
+      - Full disk (example): incidents/disk-full.md
+      - Tailscale key (example): incidents/tailscale-key.md
+  - Static demo: demo.md
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

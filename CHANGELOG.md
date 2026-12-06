@@ -4,6 +4,17 @@ All notable changes to Homelab Copilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-06
+
+- One-command demo: `uvx --from git+https://github.com/chemicalwarren/homelab-copilot homelab-copilot demo`. CI runs that install against the commit under test and waits for `/healthz`.
+- Animated demo at the top of the README: dashboard, an alert, the investigation, and the runbook.
+- Chat and the agent view stream tokens over SSE. When AI is on, Responses requests ask for `reasoning.encrypted_content` and send those items back on the next turn.
+- Mock-provider evals are their own required CI job (`homelab-copilot eval --demo`).
+- MkDocs Material site, built in CI, with the static demo included. The Pages workflow deploys only when Pages is enabled.
+- Example postmortems in `docs/incidents/`, including the Node.js rollback reference incident. The others are labeled as examples.
+- `examples/grok-bot/` shows a Grok Bot or Grok Build agent using the MCP server.
+- Line coverage is held at 90% or higher, including the MCP stdio loop and the image path.
+
 ## [0.2.0] - 2026-12-06
 
 - Read-only agent mode. Grok calls journal, service, and apt tools, then returns a JSON-schema runbook. Mutating steps are recorded only after an explicit approval and are never executed. Every tool call is written to the audit log.

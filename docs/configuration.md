@@ -1,6 +1,6 @@
 # Configuration reference
 
-Copy [deploy/config.example.yaml](../deploy/config.example.yaml) to `/etc/homelab-copilot/config.yaml` or pass `--config`. Environment variables override the file:
+Copy [deploy/config.example.yaml](https://github.com/chemicalwarren/homelab-copilot/blob/main/deploy/config.example.yaml) to `/etc/homelab-copilot/config.yaml` or pass `--config`. Environment variables override the file:
 
 | Variable | Effect |
 | --- | --- |

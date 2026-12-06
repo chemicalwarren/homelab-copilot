@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "homelab-copilot"
-version = "0.2.0"
+version = "0.3.0"
 description = "Self-hosted homelab monitor with a read-only Grok agent, MCP server, and plain-English runbooks."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -35,6 +35,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+  "mkdocs>=1.6.1",
+  "mkdocs-material>=9.5.49",
   "mypy>=1.14.1",
   "pre-commit>=4.0.1",
   "pytest>=8.3.4",
@@ -96,7 +98,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=homelab_copilot --cov-report=term-missing --cov-fail-under=85"
+addopts = "--cov=homelab_copilot --cov-report=term-missing --cov-fail-under=90"
 
 [tool.coverage.run]
 source = ["homelab_copilot"]

@@ -6,7 +6,7 @@ Mutating steps are described for a person to approve. They are never executed.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -78,6 +78,15 @@ class Investigator:
         self.tools = DiagnosticTools(monitor)
         self._transport = transport
 
+    def iter_events(self, alert: Alert) -> Iterator[dict[str, str]]:
+        """Yield SSE-ready events: token deltas, then the finished runbook JSON."""
+        if self.monitor.ai.mode != "grok" or self._transport is not None:
+            runbook = self.investigate(alert)
+            yield from _token_events(runbook.summary)
+            yield {"event": "runbook", "data": json.dumps(runbook.to_dict())}
+            return
+        yield from self._live(alert)
+
     def investigate(self, alert: Alert) -> Runbook:
         redactor = Redactor()
         prompt = redactor.redact(
@@ -124,6 +133,7 @@ class Investigator:
         for _ in range(6):
             body = transport({"input": items, "tools": TOOL_SPECS, "schema": RUNBOOK_SCHEMA})
             calls = _function_calls(body)
+            _remember_output(items, body)
             if not calls:
                 data = _runbook_json(body)
                 runbook = _parse_runbook(data, source=source, trace=trace)
@@ -198,6 +208,69 @@ class Investigator:
 
         return self._loop(alert, redactor.redact(alert.message), transport, redactor, source="mock")
 
+    def _live(self, alert: Alert) -> Iterator[dict[str, str]]:
+        from homelab_copilot.ai.grok import GrokClient
+        from homelab_copilot.config import env_value
+
+        redactor = Redactor()
+        prompt = redactor.redact(
+            f"Rule: {alert.rule_id}\nSeverity: {alert.severity}\nMessage: {alert.message}\n"
+        )
+        items: list[dict[str, Any]] = [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": prompt},
+        ]
+        client = GrokClient(self.monitor.settings, env_value("XAI_API_KEY") or "")
+        trace: list[dict[str, Any]] = []
+        for _ in range(6):
+            final: dict[str, Any] | None = None
+            for event in client.iter_events(
+                items, tools=TOOL_SPECS, schema_name="runbook", schema=RUNBOOK_SCHEMA
+            ):
+                if str(event.get("type") or "") == "response.output_text.delta":
+                    chunk = str(event.get("delta") or "")
+                    if chunk:
+                        yield {"event": "token", "data": chunk}
+                elif str(event.get("type") or "") in {"response.completed", "response.incomplete"}:
+                    response = event.get("response")
+                    if isinstance(response, dict):
+                        final = response
+            body = final or {}
+            calls = _function_calls(body)
+            _remember_output(items, body)
+            if not calls:
+                runbook = _parse_runbook(_runbook_json(body), source="grok", trace=trace)
+                self._audit("investigate.done", runbook.summary)
+                yield {"event": "runbook", "data": json.dumps(runbook.to_dict())}
+                return
+            for call in calls:
+                raw_args = call.get("arguments") or "{}"
+                try:
+                    arguments = (
+                        json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                    )
+                except json.JSONDecodeError:
+                    arguments = {}
+                if not isinstance(arguments, dict):
+                    arguments = {}
+                name = str(call.get("name") or "")
+                output, executed = self.tools.call(name, arguments)
+                safe_output = redactor.redact(output)
+                trace.append({"tool": name, "executed": executed, "output": safe_output[:500]})
+                self._audit(
+                    "tool.executed" if executed else "tool.refused",
+                    redactor.redact(f"{name} {json.dumps(arguments, default=str)}"),
+                )
+                items.append(
+                    {
+                        "type": "function_call_output",
+                        "call_id": str(call.get("call_id") or name),
+                        "output": safe_output[:4000],
+                    }
+                )
+                yield {"event": "tool", "data": name}
+        yield {"event": "token", "data": "Investigation stopped before a runbook."}
+
     def _grok_transport(self, payload: dict[str, Any]) -> dict[str, Any]:
         from homelab_copilot.ai.grok import GrokClient
         from homelab_copilot.config import env_value
@@ -214,6 +287,22 @@ class Investigator:
 
     def _audit(self, action: str, detail: str) -> None:
         self.monitor.store.add_audit("agent", action, detail)
+
+
+def _remember_output(items: list[dict[str, Any]], body: dict[str, Any]) -> None:
+    """Keep reasoning items, including encrypted_content, for the next turn."""
+    output = body.get("output")
+    if not isinstance(output, list):
+        return
+    for item in output:
+        if isinstance(item, dict):
+            items.append(item)
+
+
+def _token_events(text: str) -> Iterator[dict[str, str]]:
+    for word in text.split(" "):
+        if word:
+            yield {"event": "token", "data": word + " "}
 
 
 def _function_calls(body: dict[str, Any]) -> list[dict[str, Any]]:

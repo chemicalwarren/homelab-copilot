@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "homelab-copilot": {
+      "command": "homelab-copilot",
+      "args": ["mcp", "--demo"]
+    }
+  }
+}
