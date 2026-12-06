@@ -15,11 +15,13 @@ flowchart LR
   end
   COL[Collectors]
   RULES[Rules engine]
-  DB[(SQLite)]
+  DB[(SQLite and audit log)]
+  AGENT[Read-only agent]
+  MCP[MCP stdio]
   RED[Redaction]
   AI{AI enabled and key set?}
   MOCK[Mock provider]
-  GROK[Grok at api.x.ai]
+  GROK[Grok tools, schema, stream, image]
   UI[FastAPI and Jinja]
   NOTE[ntfy or webhook]
 
@@ -34,10 +36,13 @@ flowchart LR
   RULES --> DB
   RULES --> NOTE
   DB --> UI
-  UI --> RED
+  DB --> MCP
+  UI --> AGENT
+  AGENT --> RED
   RED --> AI
   AI -->|no| MOCK
   AI -->|yes| GROK
+  GROK --> AGENT
   MOCK --> UI
   GROK --> UI
 ```

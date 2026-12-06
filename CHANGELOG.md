@@ -4,6 +4,16 @@ All notable changes to Homelab Copilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-06
+
+- Read-only agent mode. Grok calls journal, service, and apt tools, then returns a JSON-schema runbook. Mutating steps are recorded only after an explicit approval and are never executed. Every tool call is written to the audit log.
+- Journal triage with clustering and dedupe.
+- stdio MCP server (`homelab-copilot mcp`) for Grok Build, Grok Bot, and other clients.
+- Weekly digest, a redacted X recap that is never posted, and screenshot diagnosis through Grok image understanding when AI is enabled.
+- Prometheus `/metrics` and a `homelab_copilot.collectors` plugin entry point, with an example plugin.
+- Golden eval cases run against the mock provider in CI. `homelab-copilot eval --live` calls Grok only when `XAI_API_KEY` is set.
+- Streaming explain endpoint and Responses API structured outputs.
+
 ## [0.1.0] - 2026-12-06
 
 First public release.

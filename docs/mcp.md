@@ -1,0 +1,19 @@
+# MCP server
+
+```bash
+homelab-copilot mcp --demo
+```
+
+The process speaks JSON-RPC 2.0 on stdio with `Content-Length` framing (protocol `2024-11-05`). It is meant for Grok Build, Grok Bot, or any other MCP client on the same machine.
+
+Tools:
+
+| Name | Effect |
+| --- | --- |
+| `homelab_status` | Latest metric map |
+| `list_alerts` | Open alerts |
+| `explain_alert` | Explanation for one id. Uses the mock provider unless AI is enabled |
+
+Resources: `homelab://status`, `homelab://alerts`.
+
+Each call is appended to the audit log. See [examples/mcp.json](../examples/mcp.json) and [Built with Grok Build](grok-build.md).

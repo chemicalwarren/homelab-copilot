@@ -2,6 +2,21 @@
 
 Homelab Copilot is a local tool. The interesting risk is not the dashboard itself. It is copying a snapshot of your house onto someone else's API, or binding the port where you did not mean to.
 
+## Threat model
+
+Homelab Copilot assumes the person at the keyboard is the administrator and the network path to port 8787 is trusted (localhost or a tailnet). It does not assume the model is trusted with shell access.
+
+| Action | What happens |
+| --- | --- |
+| Read a metric, journal, or package policy | Allowed. The argv is fixed and the unit or package name is validated. |
+| Model asks for any other tool | Refused. The attempt is stored in `audit_log`. |
+| Runbook step marked mutating | Shown in the UI. Approval writes an audit row and does not execute the command. |
+| Explain, digest, triage, recap | Text is redacted before it can be sent. The X recap is printed only. |
+| Screenshot diagnosis | Bytes stay local while AI is off. When AI is on, the upload is the explicit send. The audit log stores a sha256 and the size, not the image. |
+| MCP clients | Same read-only tools. A client cannot add a tool. |
+
+There is no path in this version that runs `systemctl restart`, `apt-get install`, or an arbitrary shell.
+
 ## What stays on the machine
 
 With the defaults (`ai.enabled: false`), nothing is sent to xAI. Explanations come from the mock provider. Demo mode forces that path even when `XAI_API_KEY` is present, so trying the story cannot leak a key or a prompt.

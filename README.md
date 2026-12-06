@@ -4,7 +4,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Homelab Copilot is a self-hosted monitor for a Raspberry Pi or any small Linux server. It collects health from the host and from the services you actually run, raises alerts from YAML rules, and uses Grok to explain each alert in plain English with likely causes and safe steps. A chat box on the same page answers questions about the current snapshot. AI is off until you bring your own `XAI_API_KEY`, and a built-in mock provider means the whole product works with no key and no cost.
+Homelab Copilot is a self-hosted copilot for a Raspberry Pi or any small Linux server, built on the Grok API. It watches the host, and when something breaks Grok investigates with read-only tools (journal, service status, apt policy) and returns a structured runbook. Steps that would change the machine are shown for approval and are never run automatically. AI is off until you set `XAI_API_KEY`. The mock provider runs the same flows at no cost, including the real incident this project is about: a Node.js major upgrade that broke a Homebridge plugin, then was rolled back and pinned.
 
 The reference setup is a Raspberry Pi 5 on Debian with Pi-hole, Homebridge, and Tailscale. Collectors skip cleanly when a service is not installed, so the same program is happy on a laptop that has none of those.
 
@@ -12,6 +12,11 @@ The reference setup is a Raspberry Pi 5 on Debian with Pi-hole, Homebridge, and 
 
 ## Features
 
+- **Agent mode.** Grok tool-calling over read-only diagnostics, then a JSON-schema runbook (risk, steps, rollback). Mutating commands are logged as needing approval and are not executed.
+- **Log triage.** Cluster and dedupe recent journal errors, then summarize them.
+- **MCP server.** `homelab-copilot mcp` speaks stdio MCP so Grok Build, Grok Bot, or any MCP client can read status, alerts, and explanations.
+- **Weekly digest, X recap, screenshot diagnosis.** A markdown report (optional ntfy or webhook), a redacted incident post that is never sent, and Grok image understanding for an error screenshot when AI is on.
+- **Prometheus `/metrics`** and a `homelab_copilot.collectors` entry point for third-party collectors. See [examples/room_sensor](examples/room_sensor).
 - Host metrics through psutil: CPU, memory, disk, load, uptime, temperature (`vcgencmd` or a thermal zone), and throttle flags.
 - systemd units, apt pending updates, and held packages.
 - Pi-hole v6 (`POST /api/auth`, summary, blocking, gravity age) with a v5 fallback.
@@ -39,11 +44,13 @@ flowchart LR
   end
   COL[Collectors]
   RULES[Rules]
-  DB[(SQLite)]
+  DB[(SQLite and audit log)]
+  AGENT[Read-only agent]
+  MCP[MCP stdio]
   RED[Redaction]
   AI{AI on?}
   MOCK[Mock]
-  GROK[Grok]
+  GROK[Grok tools, schema, stream, image]
   UI[Dashboard]
 
   SYS --> COL
@@ -54,10 +61,11 @@ flowchart LR
   TS --> COL
   DK --> COL
   COL --> RULES --> DB --> UI
-  RULES --> UI
-  UI --> RED --> AI
+  UI --> AGENT --> RED
+  MCP --> DB
+  RED --> AI
   AI -->|off or no key| MOCK --> UI
-  AI -->|XAI_API_KEY| GROK --> UI
+  AI -->|XAI_API_KEY| GROK --> AGENT
 ```
 
 More detail is in [docs/architecture.md](docs/architecture.md).
@@ -97,7 +105,7 @@ The image is based on `python:3.12-slim-bookworm`, which publishes amd64 and arm
 
 ```bash
 # arm64 on a Pi, or any mix of architectures
-docker buildx build --platform linux/amd64,linux/arm64 -t homelab-copilot:0.1.0 .
+docker buildx build --platform linux/amd64,linux/arm64 -t homelab-copilot:0.2.0 .
 ```
 
 ## Configuration
@@ -154,7 +162,8 @@ Details and the threat model are in [docs/security.md](docs/security.md).
 
 Good first issues are marked. Start with [docs/writing-a-collector.md](docs/writing-a-collector.md).
 
-- Gotify as a third notifier. Good first issue.
+- A second notifier backend such as Gotify. Good first issue.
+- Wire `homelab-copilot mcp` into a Grok Bot listing. Good first issue.
 - A Prometheus `/metrics` export of the same flat metric map. Good first issue.
 - A SMART or NVMe temperature collector that skips when `smartctl` is absent. Good first issue.
 - Quiet hours so a warning does not notify overnight.
@@ -176,6 +185,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). The license is [MIT](LICENSE), copyright
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Agent mode](docs/agent.md)
+- [MCP and Grok Build](docs/grok-build.md)
+- [Plugins](docs/plugins.md)
 - [Configuration reference](docs/configuration.md)
 - [Writing a collector](docs/writing-a-collector.md)
 - [Security and privacy](docs/security.md)
