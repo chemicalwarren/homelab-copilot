@@ -1,0 +1,13 @@
+<div class="explain-body">
+  {% if explanation.notice %}<p class="notice">{{ explanation.notice }}</p>{% endif %}
+  <p>{{ explanation.summary }}</p>
+  {% if explanation.likely_causes %}
+  <h4>Likely causes</h4>
+  <ul>{% for item in explanation.likely_causes %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if explanation.steps %}
+  <h4>What to try</h4>
+  <ol>{% for item in explanation.steps %}<li>{{ item }}</li>{% endfor %}</ol>
+  {% endif %}
+  <p class="meta">{{ explanation.source }} · {{ explanation.model }}{% if explanation.cached %} · cached{% endif %}</p>
+</div>

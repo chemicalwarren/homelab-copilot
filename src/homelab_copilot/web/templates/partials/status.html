@@ -1,0 +1,60 @@
+<section class="gauges">
+  {% for gauge in gauges %}
+  <article class="gauge tone-{{ gauge.tone }}">
+    <header>
+      <h2>{{ gauge.label }}</h2>
+      <strong>{{ gauge.value }}</strong>
+    </header>
+    <div class="bar" aria-hidden="true"><span style="width: {{ gauge.width }}%"></span></div>
+    <p>{{ gauge.detail }}</p>
+  </article>
+  {% endfor %}
+</section>
+<section class="facts">
+  {% for fact in facts %}
+  <p><span>{{ fact.label }}</span><strong>{{ fact.value }}</strong></p>
+  {% endfor %}
+</section>
+<section class="cards">
+  {% for card in cards %}
+  <article class="card tone-{{ card.tone }}">
+    <header>
+      <h2>{{ card.name }}</h2>
+      <span class="state">{{ card.state }}</span>
+    </header>
+    {% if card.skipped or card.error %}
+    <p class="reason">{{ card.reason }}</p>
+    {% else %}
+    <dl>
+      {% for label, value in card.rows %}
+      <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+<section class="lower">
+  <article class="panel">
+    <header class="panel-head"><h2>Services</h2></header>
+    {% if units %}
+    <ul class="units">
+      {% for unit in units %}
+      <li class="tone-{{ unit.tone }}"><span class="dot"></span><code>{{ unit.id }}</code><em>{{ unit.state }}{% if unit.sub %} · {{ unit.sub }}{% endif %}</em></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No systemd units in this sample.</p>
+    {% endif %}
+  </article>
+  <article class="panel">
+    <header class="panel-head"><h2>apt</h2><p>{% if apt.available %}{{ apt.pending_count }} pending{% else %}{{ apt.reason }}{% endif %}</p></header>
+    {% if apt.available %}
+    <div class="chips">
+      {% for name in apt.held %}<span class="chip hold">held {{ name }}</span>{% endfor %}
+      {% for name in apt.pending %}<span class="chip">{{ name }}</span>{% endfor %}
+      {% if apt.pending_more %}<span class="chip">+{{ apt.pending_more }} more</span>{% endif %}
+    </div>
+    {% endif %}
+  </article>
+</section>

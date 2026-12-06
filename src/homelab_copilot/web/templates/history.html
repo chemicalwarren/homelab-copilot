@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}History · Homelab Copilot{% endblock %}
+{% block body %}
+<section class="panel">
+  <header class="panel-head">
+    <h2>Alert history</h2>
+    <p>Opens, notifications, and resolutions kept in SQLite</p>
+  </header>
+  {% if not history %}
+  <p class="empty">No alerts have been recorded yet.</p>
+  {% else %}
+  <ul class="history">
+    {% for alert in history %}
+    <li class="sev-{{ alert.severity }}">
+      <span class="sev">{{ alert.severity }}</span>
+      <div>
+        <strong>{{ alert.title }}</strong>
+        <p>{{ alert.message }}</p>
+        <p class="meta">{{ alert.status }} · {{ alert.rule_id }} · opened {{ alert.since }}{% if alert.resolved %} · resolved {{ alert.resolved }}{% endif %}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+<section class="panel">
+  <header class="panel-head">
+    <h2>Events</h2>
+  </header>
+  {% if not events %}
+  <p class="empty">No events yet.</p>
+  {% else %}
+  <ol class="events">
+    {% for event in events %}
+    <li><span class="kind">{{ event.kind }}</span><time>{{ event.when }}</time><span>{{ event.message }}</span></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+{% endblock %}
