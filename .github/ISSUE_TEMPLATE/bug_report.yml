@@ -1,0 +1,49 @@
+name: Bug report
+description: A collector, rule, or page misbehaves
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste real hostnames, tailnet names, IP addresses, usernames, or tokens.
+        Use placeholders such as `pi`, `192.168.1.10`, and `pi.example-tailnet.ts.net`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Homelab Copilot version
+      placeholder: "0.1.0"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - system
+        - systemd
+        - apt
+        - pihole
+        - homebridge
+        - tailscale
+        - docker
+        - rules
+        - grok
+        - dashboard
+        - other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted command output
+      description: Output of `homelab-copilot check`, with identifiers removed.
+      render: text

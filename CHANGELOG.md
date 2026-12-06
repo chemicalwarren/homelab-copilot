@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to Homelab Copilot are documented here.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-06
+
+First public release.
+
+- Collect CPU, memory, disk, temperature, throttling, systemd units, apt holds and pending updates, Pi-hole (v6 with a v5 fallback), Homebridge, Tailscale, and optional Docker.
+- Evaluate YAML rules with severity, dedup, cooldown, and SQLite history.
+- Explain alerts and answer snapshot questions with Grok through the OpenAI-compatible xAI API. AI is off unless you set `XAI_API_KEY`. A mock provider works with no key and no network.
+- Redact IPs, hostnames, usernames, MAC addresses, and tokens before anything can be sent, and cache explanations.
+- Optional ntfy and generic webhook notifications.
+- `homelab-copilot demo` serves a simulated Raspberry Pi 5 running Pi-hole, Homebridge, and Tailscale, including a Node.js major upgrade that broke a plugin and was rolled back and pinned.
+- Server-rendered dashboard, Dockerfile, Compose file, and a systemd unit.

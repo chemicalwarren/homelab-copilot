@@ -1,0 +1,23 @@
+name: Feature request
+description: A collector, rule, notification, or dashboard change
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: checkboxes
+    id: first
+    attributes:
+      label: Good first issue?
+      options:
+        - label: This looks suitable for a first contribution
