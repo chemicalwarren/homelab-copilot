@@ -1,0 +1,34 @@
+# Homelab Copilot on a small Linux host.
+# Host CPU, temperature, apt, and tailscale are most accurate when the process
+# runs on the machine (see deploy/homelab-copilot.service). This Compose file
+# is the easy path for the dashboard plus the HTTP collectors (Pi-hole and
+# Homebridge). Uncomment the host settings when you want host metrics too.
+
+services:
+  homelab-copilot:
+    build: .
+    image: homelab-copilot:0.1.0
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      HOMELAB_HOST: 0.0.0.0
+      HOMELAB_DB: /data/homelab.db
+      HOMELAB_CONFIG: /config/config.yaml
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      PIHOLE_PASSWORD: ${PIHOLE_PASSWORD:-}
+      PIHOLE_API_TOKEN: ${PIHOLE_API_TOKEN:-}
+      HOMEBRIDGE_USERNAME: ${HOMEBRIDGE_USERNAME:-}
+      HOMEBRIDGE_PASSWORD: ${HOMEBRIDGE_PASSWORD:-}
+      HOMELAB_AUTH_TOKEN: ${HOMELAB_AUTH_TOKEN:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+    volumes:
+      - ./deploy/config.example.yaml:/config/config.yaml:ro
+      - homelab-data:/data
+    # network_mode: host
+    # pid: host
+    # volumes:
+    #   - /sys/class/thermal:/sys/class/thermal:ro
+
+volumes:
+  homelab-data:

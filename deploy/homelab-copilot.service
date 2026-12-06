@@ -1,0 +1,22 @@
+[Unit]
+Description=Homelab Copilot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=homelab
+Group=homelab
+Environment=HOMELAB_CONFIG=/etc/homelab-copilot/config.yaml
+EnvironmentFile=-/etc/homelab-copilot/homelab-copilot.env
+ExecStart=/opt/homelab-copilot/.venv/bin/homelab-copilot serve
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/homelab-copilot
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,76 @@
+# Reference configuration for a Raspberry Pi 5 on Debian with Pi-hole,
+# Homebridge, and Tailscale. Collectors that cannot find their service are
+# skipped. Secrets never belong in this file. Set them in the environment
+# (see deploy/homelab-copilot.env.example).
+
+server:
+  host: 127.0.0.1
+  port: 8787
+  # Optional link used as the ntfy Click header. Use a placeholder tailnet name.
+  public_url: ""
+
+database:
+  path: /var/lib/homelab-copilot/homelab.db
+  retention_days: 14
+
+poll_interval_seconds: 60
+
+# AI is off until enabled is true AND XAI_API_KEY is set.
+# Until then the mock provider explains alerts on this machine.
+ai:
+  enabled: false
+  provider: grok
+  api: responses
+  model: grok-4.7
+  base_url: https://api.x.ai/v1
+  cache_ttl_seconds: 3600
+  timeout_seconds: 60
+
+collectors:
+  system:
+    enabled: true
+    disk_path: /
+    cpu_sample_seconds: 0.2
+  systemd:
+    enabled: true
+    units:
+      - pihole-FTL.service
+      - homebridge.service
+      - tailscaled.service
+  apt:
+    enabled: true
+  pihole:
+    enabled: true
+    base_url: http://127.0.0.1
+    password_env: PIHOLE_PASSWORD
+    token_env: PIHOLE_API_TOKEN
+  homebridge:
+    enabled: true
+    base_url: http://127.0.0.1:8581
+    username_env: HOMEBRIDGE_USERNAME
+    password_env: HOMEBRIDGE_PASSWORD
+    # Odd majors and known-unsupported majors. Node 22 can still break a native
+    # plugin even when it is not listed here. See the demo incident.
+    incompatible_node_majors: [16, 17, 19, 21, 23, 25]
+  tailscale:
+    enabled: true
+  docker:
+    enabled: false
+
+# Omit rules_file to use the packaged defaults in src/homelab_copilot/data/rules.yaml.
+rules_file:
+
+notify:
+  ntfy:
+    enabled: false
+    base_url: https://ntfy.sh
+    topic: homelab-copilot
+    token_env: NTFY_TOKEN
+  webhook:
+    enabled: false
+    url: ""
+    token_env: HOMELAB_WEBHOOK_TOKEN
+
+# When set, /api/* requires Authorization: Bearer <token>. The HTML dashboard
+# stays open so it can be bound to localhost or a tailnet.
+auth_token_env: HOMELAB_AUTH_TOKEN
