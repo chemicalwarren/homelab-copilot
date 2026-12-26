@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -9,13 +10,16 @@ import pytest
 import respx
 
 from homelab_copilot.ai.service import CopilotAI
+from homelab_copilot.collectors.base import CollectorResult
 from homelab_copilot.collectors.static import StaticCollector
 from homelab_copilot.config import NotifySettings, Settings, WebhookSettings
+from homelab_copilot.models import Snapshot
 from homelab_copilot.monitor import Monitor
 from homelab_copilot.notify.ntfy import NtfyNotifier
 from homelab_copilot.notify.webhook import WebhookNotifier
 from homelab_copilot.rules.loader import load_rules
 from homelab_copilot.store import Store
+from homelab_copilot.util import utcnow
 
 
 class _Boom:
@@ -34,6 +38,27 @@ def test_webhook_and_ntfy_redact(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
         server=Settings().server.model_copy(update={"public_url": "http://127.0.0.1:8787"}),
     )
     store = Store(str(tmp_path / "n.db"))
+    now = utcnow()
+    for minutes in (5, 4, 3, 2, 1):
+        at = now - timedelta(minutes=minutes)
+        store.save_snapshot(
+            Snapshot(
+                collected_at=at,
+                results={
+                    "system": CollectorResult(
+                        name="system",
+                        ok=True,
+                        data={"cpu_percent": 99, "memory_percent": 10, "disk_percent": 10},
+                        collected_at=at,
+                    )
+                },
+                metrics={
+                    "system.cpu_percent": 99,
+                    "system.memory_percent": 10,
+                    "system.disk_percent": 10,
+                },
+            )
+        )
     monitor = Monitor(
         settings=settings,
         collectors=[

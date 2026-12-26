@@ -26,6 +26,7 @@ def test_dashboard_history_and_explain(client: TestClient) -> None:
     assert "Node.js 22" in page.text
     assert "192.168.1.10" in page.text
     assert "phone" in page.text
+    assert 'class="sparkline"' in page.text
     assert "Mock AI" in page.text
     history = client.get("/history")
     assert history.status_code == 200

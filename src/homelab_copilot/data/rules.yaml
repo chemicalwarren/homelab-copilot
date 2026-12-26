@@ -9,6 +9,7 @@ rules:
     threshold: 90
     severity: warning
     cooldown_seconds: 900
+    for: 5m
     message: "CPU usage is {value}% (threshold {threshold}%)."
 
   - id: memory_high
@@ -18,6 +19,7 @@ rules:
     threshold: 90
     severity: warning
     cooldown_seconds: 900
+    for: 5m
     message: "Memory usage is {value}% (threshold {threshold}%)."
 
   - id: disk_high
@@ -36,6 +38,7 @@ rules:
     threshold: 80
     severity: critical
     cooldown_seconds: 600
+    for: 3m
     message: "Temperature is {value}°C (threshold {threshold}°C)."
 
   - id: throttled

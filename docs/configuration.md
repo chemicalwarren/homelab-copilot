@@ -91,6 +91,7 @@ A metric rule:
   threshold: 85
   severity: warning     # info, warning, critical
   cooldown_seconds: 3600
+  for: 5m              # optional. 30s, 5m, 1h, or seconds. Brief spikes stay pending.
   message: "Disk is {value}% full (threshold {threshold}%)."
 ```
 
@@ -110,9 +111,27 @@ An each-rule fires once per string in a list:
 
 Cooldown applies after a notification. While an alert stays open, further samples update the message and do not notify again. After it resolves, a new occurrence inside the cooldown reopens the row quietly.
 
+`for` is a sustained-condition window. The current sample can match, but the alert opens only after every snapshot in that duration still matches. A missing metric resets the window. History comes from the SQLite snapshots table. The packaged CPU and memory rules use `for: 5m`. Temperature uses `for: 3m`. Other default rules stay single-sample. `homelab-copilot check` collects once, so a brand-new database will not open a `for` rule until later samples fill the window.
+
 ## notify
 
 ntfy posts to `{base_url}/{topic}` with a severity priority. The webhook posts JSON. Both redact the title, message, and subject. A notifier error is logged and does not fail the collection. Demo mode does not send notifications.
+
+### quiet_hours
+
+Quiet hours skip ntfy and webhook delivery. The alert still opens on the dashboard, and the audit log records `notify.suppressed`.
+
+```yaml
+notify:
+  quiet_hours:
+    enabled: true
+    start: "22:00"
+    end: "07:00"
+    timezone: UTC
+    allow_critical: true
+```
+
+`start` and `end` are local `HH:MM` in `timezone` (an IANA name such as `UTC`). A window may cross midnight. `allow_critical` defaults to true, so a critical alert still notifies overnight. Set it to false to silence critical alerts as well. Quiet hours default to off.
 
 ## Commands
 
