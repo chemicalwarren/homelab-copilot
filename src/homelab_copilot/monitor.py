@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import timedelta
 from typing import Any
 
 from homelab_copilot.ai.service import CopilotAI
@@ -13,8 +14,10 @@ from homelab_copilot.config import Settings
 from homelab_copilot.demo.fixture import demo_collectors, seed_demo_history
 from homelab_copilot.models import Alert, CollectorResult, Explanation, Snapshot
 from homelab_copilot.notify.dispatch import Notifier, build_notifiers
+from homelab_copilot.notify.quiet import should_suppress
 from homelab_copilot.rules.engine import evaluate
 from homelab_copilot.rules.loader import Rule, load_rules
+from homelab_copilot.rules.pending import apply_for_windows
 from homelab_copilot.store import Store
 from homelab_copilot.util import utcnow
 
@@ -70,7 +73,16 @@ class Monitor:
         self.latest = snapshot
         self.store.save_snapshot(snapshot)
         matches, evaluated = evaluate(self.rules, snapshot.metrics)
-        to_notify = self.store.sync_alerts(matches, evaluated, snapshot.collected_at)
+        window = max((rule.for_seconds for rule in self.rules), default=0)
+        history = (
+            self.store.snapshots_since(snapshot.collected_at - timedelta(seconds=window + 120))
+            if window
+            else []
+        )
+        matches, evaluated, hold = apply_for_windows(
+            self.rules, matches, evaluated, history, snapshot.collected_at
+        )
+        to_notify = self.store.sync_alerts(matches, evaluated, snapshot.collected_at, hold=hold)
         for alert in to_notify:
             self._notify(alert)
         self.store.prune(self.settings.database.retention_days, snapshot.collected_at)
@@ -95,6 +107,14 @@ class Monitor:
             return failed(collector.name, str(exc))
 
     def _notify(self, alert: Alert) -> None:
+        quiet = self.settings.notify.quiet_hours
+        if should_suppress(quiet, alert, utcnow()):
+            self.store.add_audit(
+                "notify",
+                "notify.suppressed",
+                f"{alert.fingerprint} {alert.severity}",
+            )
+            return
         for notifier in self.notifiers:
             try:
                 notifier.send(alert)

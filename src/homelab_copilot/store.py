@@ -104,15 +104,47 @@ class Store:
             return loaded
         return None
 
+    def snapshots_since(self, since: datetime) -> list[tuple[datetime, dict[str, Any]]]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT collected_at, payload FROM snapshots
+                WHERE collected_at >= ?
+                ORDER BY collected_at ASC, id ASC
+                """,
+                (isoformat(since),),
+            ).fetchall()
+        history: list[tuple[datetime, dict[str, Any]]] = []
+        for row in rows:
+            loaded = json.loads(str(row["payload"]))
+            metrics = loaded.get("metrics") if isinstance(loaded, dict) else None
+            if not isinstance(metrics, dict):
+                metrics = {}
+            history.append((parse_iso(str(row["collected_at"])), metrics))
+        return history
+
+    def metric_series(self, metric: str, since: datetime, *, limit: int = 180) -> list[float]:
+        points: list[float] = []
+        for _at, metrics in self.snapshots_since(since):
+            value = metrics.get(metric)
+            if isinstance(value, bool) or value is None:
+                continue
+            if isinstance(value, (int, float)):
+                points.append(float(value))
+        if limit > 0 and len(points) > limit:
+            return points[-limit:]
+        return points
+
     def sync_alerts(
         self,
         matches: list[RuleMatch],
         evaluated: set[str],
         now: datetime,
+        hold: set[str] | None = None,
     ) -> list[Alert]:
         """Upsert matches, resolve cleared rules, and return alerts that should notify."""
         notify: list[Alert] = []
-        seen: set[str] = set()
+        seen: set[str] = set(hold or ())
         with self._lock:
             try:
                 for match in matches:

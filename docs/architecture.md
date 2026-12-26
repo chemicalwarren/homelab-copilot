@@ -51,9 +51,9 @@ flowchart LR
 
 1. `Monitor.collect_once` runs every enabled collector in a small thread pool. A collector that cannot find its tool returns `skipped=True`. An unexpected exception becomes `ok=False` and does not stop the others.
 2. Scalar fields and lists of strings are promoted to dotted metrics such as `system.cpu_percent` and `tailscale.offline_peers`. Nested objects stay on the collector payload for the dashboard.
-3. `evaluate` walks the YAML rules. A rule whose metric is missing is not evaluated, so a machine without Pi-hole does not resolve or raise Pi-hole alerts.
-4. `Store.sync_alerts` opens, updates, or resolves rows. A notification is sent only when an alert is opened, or reopened after the cooldown. Repeating samples while it stays open are deduplicated.
-5. The FastAPI app renders the latest snapshot. Explain and chat build a text context, redact it, then call the mock provider or Grok. Successful replies are cached in SQLite for `ai.cache_ttl_seconds`.
+3. `evaluate` walks the YAML rules. A rule whose metric is missing is not evaluated, so a machine without Pi-hole does not resolve or raise Pi-hole alerts. A rule with `for` stays pending until SQLite snapshot history shows the condition for that whole duration.
+4. `Store.sync_alerts` opens, updates, or resolves rows. A notification is sent only when an alert is opened, or reopened after the cooldown. Repeating samples while it stays open are deduplicated. Quiet hours skip ntfy and webhook delivery and write `notify.suppressed` to the audit log.
+5. The FastAPI app renders the latest snapshot, including SVG sparklines from the last few hours of host metrics. Explain and chat build a text context, redact it, then call the mock provider or Grok. Successful replies are cached in SQLite for `ai.cache_ttl_seconds`.
 
 ## Reference host
 
@@ -64,7 +64,7 @@ The demo and the example config describe one machine: a Raspberry Pi 5 on Debian
 | Path | Role |
 | --- | --- |
 | `collectors/` | One class per source. Parsers are pure functions. |
-| `rules/` | Load and evaluate YAML. |
+| `rules/` | Load and evaluate YAML, including `for` windows. |
 | `store.py` | Snapshots, alerts, events, and the AI cache. |
 | `ai/` | Prompts, redaction, Grok, and the mock. |
 | `notify/` | ntfy and a JSON webhook. |

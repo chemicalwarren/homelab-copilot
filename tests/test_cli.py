@@ -35,6 +35,7 @@ def test_demo_check_explain_and_export(tmp_path: Path, capsys: pytest.CaptureFix
     assert main(["export-preview", "--out", str(out)]) == 0
     page = (out / "index.html").read_text(encoding="utf-8")
     assert "Node.js 22" in page
+    assert 'class="sparkline"' in page
     assert "static/app.css" in page
     assert (out / "history.html").is_file()
     assert (out / "static" / "app.js").is_file()

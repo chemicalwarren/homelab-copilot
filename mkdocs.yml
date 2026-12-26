@@ -1,5 +1,6 @@
 site_name: Homelab Copilot
 site_description: A self-hosted Grok copilot for a Raspberry Pi or a small Linux server.
+site_url: https://chemicalwarren.github.io/homelab-copilot/
 repo_url: https://github.com/chemicalwarren/homelab-copilot
 repo_name: chemicalwarren/homelab-copilot
 docs_dir: docs

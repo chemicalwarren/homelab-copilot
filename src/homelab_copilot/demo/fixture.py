@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from homelab_copilot.collectors.base import Collector
+from homelab_copilot.collectors.base import Collector, promote_metrics
 from homelab_copilot.collectors.static import StaticCollector
-from homelab_copilot.models import Alert
+from homelab_copilot.models import Alert, CollectorResult, Snapshot
 from homelab_copilot.store import Store
 from homelab_copilot.util import utcnow
 
@@ -249,6 +249,41 @@ def seed_demo_history(store: Store, now: datetime | None = None) -> None:
             ),
         ],
     )
+    _seed_demo_snapshots(store, moment)
+
+
+def _seed_demo_snapshots(store: Store, now: datetime) -> None:
+    """Give the dashboard a few hours of host metrics for the sparklines."""
+    if store.latest_snapshot_payload() is not None:
+        return
+    cpu = [12.0, 14.5, 18.0, 22.4, 19.1, 16.8, 31.2, 27.0, 21.5, 18.6, 17.2, 24.0]
+    memory = [38.0, 38.4, 39.1, 40.0, 40.6, 41.2, 42.0, 41.5, 40.8, 41.0, 40.4, 41.0]
+    disk = [62.1, 62.1, 62.2, 62.2, 62.3, 62.3, 62.3, 62.4, 62.4, 62.4, 62.4, 62.4]
+    temp = [48.2, 48.8, 49.5, 50.1, 51.0, 52.4, 53.1, 52.0, 51.2, 50.6, 51.4, 51.8]
+    steps = len(cpu)
+    for index in range(steps):
+        at = now - timedelta(minutes=10 * (steps - index))
+        payload = demo_payloads(at)
+        payload["system"] = dict(payload["system"])
+        payload["system"]["cpu_percent"] = cpu[index]
+        payload["system"]["memory_percent"] = memory[index]
+        payload["system"]["disk_percent"] = disk[index]
+        payload["system"]["temperature_c"] = temp[index]
+        results = {
+            name: CollectorResult(name=name, ok=True, data=data, collected_at=at)
+            for name, data in payload.items()
+            if name != "docker"
+        }
+        results["docker"] = CollectorResult(
+            name="docker",
+            ok=True,
+            skipped=True,
+            skip_reason="Docker is not used on this Pi",
+            collected_at=at,
+        )
+        store.save_snapshot(
+            Snapshot(collected_at=at, results=results, metrics=promote_metrics(results))
+        )
 
 
 def _unit(unit_id: str) -> dict[str, object]:

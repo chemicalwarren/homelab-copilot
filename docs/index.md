@@ -10,6 +10,6 @@ That command needs [uv](https://docs.astral.sh/uv/). It does not call xAI. Open 
 
 ![Demo: dashboard, the held-Node alert, the investigation, and the runbook](img/demo.gif)
 
-The reference story is a Node.js major upgrade that broke a Homebridge plugin, then was rolled back and pinned. Read the [write-up](incidents/node-rollback.md), or open the [static demo](demo.md) that ships with these pages.
+The reference story is a Node.js major upgrade that broke a Homebridge plugin, then was rolled back and pinned. Read the [write-up](incidents/node-rollback.md), or open the [static demo](demo.md) that ships with these pages. The dashboard draws sparklines from snapshot history, and rules can wait out a brief spike with `for: 5m`.
 
 AI stays off until you set `XAI_API_KEY`. The mock provider runs the same dashboard, chat, and agent flows at no cost.

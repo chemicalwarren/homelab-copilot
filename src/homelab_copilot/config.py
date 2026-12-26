@@ -5,9 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 def env_value(name: str) -> str | None:
@@ -107,9 +108,39 @@ class WebhookSettings(BaseModel):
     token_env: str = "HOMELAB_WEBHOOK_TOKEN"
 
 
+class QuietHoursSettings(BaseModel):
+    enabled: bool = False
+    start: str = "22:00"
+    end: str = "07:00"
+    timezone: str = "UTC"
+    allow_critical: bool = True
+
+    @field_validator("start", "end")
+    @classmethod
+    def _hhmm(cls, value: str) -> str:
+        parts = value.split(":")
+        if len(parts) != 2:
+            raise ValueError("quiet hours must be HH:MM")
+        hour = int(parts[0])
+        minute = int(parts[1])
+        if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+            raise ValueError("quiet hours must be HH:MM")
+        return f"{hour:02d}:{minute:02d}"
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError(f"unknown timezone {value!r}") from exc
+        return value
+
+
 class NotifySettings(BaseModel):
     ntfy: NtfySettings = Field(default_factory=NtfySettings)
     webhook: WebhookSettings = Field(default_factory=WebhookSettings)
+    quiet_hours: QuietHoursSettings = Field(default_factory=QuietHoursSettings)
 
 
 class PluginSettings(BaseModel):

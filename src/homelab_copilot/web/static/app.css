@@ -109,12 +109,20 @@ code { font-family: var(--mono); font-size: 0.86em; }
   border: 1px solid var(--line);
 }
 .gauge { padding: 12px 14px 10px; }
-.gauge header, .card header, .alert header, .panel-head {
+.gauge header, .card header, .panel-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
 }
+.alert header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 8px;
+}
+.alert header h3 { flex: 1 1 12rem; }
 .gauge h2, .card h2, .panel h2, .alert h3 {
   margin: 0;
   font-size: 0.78rem;
@@ -130,6 +138,11 @@ code { font-family: var(--mono); font-size: 0.86em; }
   letter-spacing: -0.04em;
 }
 .gauge p, .card .reason, .empty { margin: 8px 0 0; color: var(--muted); font-size: 0.85rem; }
+.spark { margin-top: 8px; color: var(--green); line-height: 0; }
+.sparkline { display: block; width: 100%; height: 36px; }
+.tone-warn .spark { color: var(--amber); }
+.tone-crit .spark { color: var(--red); }
+.tone-idle .spark { color: var(--faint); }
 .bar { height: 4px; margin-top: 10px; background: rgba(255, 255, 255, 0.06); }
 .bar span { display: block; height: 100%; background: var(--green); }
 .tone-warn .bar span, .tone-warn .state { color: var(--amber); }

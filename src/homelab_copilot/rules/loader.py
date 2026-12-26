@@ -9,6 +9,7 @@ from typing import Any
 import yaml
 
 from homelab_copilot.config import Settings
+from homelab_copilot.rules.duration import parse_duration
 
 OPERATORS = {"gt", "gte", "lt", "lte", "eq", "neq"}
 SEVERITIES = {"info", "warning", "critical"}
@@ -25,6 +26,7 @@ FIELDS = {
     "operator",
     "threshold",
     "items",
+    "for",
 }
 
 
@@ -41,6 +43,7 @@ class Rule:
     threshold: Any = None
     items: str | None = None
     description: str = ""
+    for_seconds: int = 0
 
 
 def packaged_rules_path() -> Path:
@@ -79,6 +82,10 @@ def _rule(item: Any, index: int) -> Rule:
     title = str(item.get("title") or rule_id)
     message = str(item.get("message") or title)
     cooldown = int(item.get("cooldown_seconds") or 900)
+    try:
+        for_seconds = parse_duration(item.get("for"))
+    except ValueError as exc:
+        raise ValueError(f"rule {rule_id} has invalid for {item.get('for')!r}") from exc
     if kind == "metric":
         metric = item.get("metric")
         operator = item.get("operator")
@@ -99,6 +106,7 @@ def _rule(item: Any, index: int) -> Rule:
             operator=str(operator),
             threshold=item.get("threshold"),
             description=str(item.get("description") or ""),
+            for_seconds=for_seconds,
         )
     items = item.get("items")
     if not isinstance(items, str) or not items:
@@ -112,4 +120,5 @@ def _rule(item: Any, index: int) -> Rule:
         kind=kind,
         items=items,
         description=str(item.get("description") or ""),
+        for_seconds=for_seconds,
     )

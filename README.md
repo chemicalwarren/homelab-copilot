@@ -31,7 +31,9 @@ The reference setup is a Raspberry Pi 5 on Debian with Pi-hole, Homebridge, and 
 - Homebridge via homebridge-config-ui-x: bridge status, plugin versions, Node version, and a warning for known-incompatible Node majors.
 - Tailscale peers, online state, and node-key expiry from `tailscale status --json`.
 - Optional Docker container health.
-- YAML rules with severity, dedup, cooldown, and history in SQLite.
+- YAML rules with severity, dedup, cooldown, a sustained `for` window, and history in SQLite.
+- Quiet hours for ntfy and webhooks, with a local timezone and an optional critical override.
+- Server-rendered SVG sparklines of CPU, memory, disk, and temperature from snapshot history.
 - Grok explanations and a snapshot chat, with redaction and a response cache.
 - Deterministic mock explanations, including the Node.js rollback story, so demo mode needs no network.
 - Optional ntfy and generic webhook notifications.
@@ -101,7 +103,7 @@ homelab-copilot serve          # http://127.0.0.1:8787
 
 `check` exits 1 when a critical alert is open, which makes it useful from cron.
 
-`homelab-copilot export-preview --out site/demo` writes a static copy of the demo dashboard. The docs site is MkDocs Material (`mkdocs build`). `.github/workflows/pages.yml` publishes both once GitHub Pages is enabled for this repository, and the workflow succeeds without deploying when Pages is still off.
+`homelab-copilot export-preview --out site/demo` writes a static copy of the demo dashboard. The docs site is MkDocs Material (`mkdocs build`). `.github/workflows/pages.yml` publishes both to GitHub Pages on every push to `main`.
 
 ### Docker
 
@@ -113,7 +115,7 @@ The image is based on `python:3.12-slim-bookworm`, which publishes amd64 and arm
 
 ```bash
 # arm64 on a Pi, or any mix of architectures
-docker buildx build --platform linux/amd64,linux/arm64 -t homelab-copilot:0.3.0 .
+docker buildx build --platform linux/amd64,linux/arm64 -t homelab-copilot:0.4.0 .
 ```
 
 ## Configuration
@@ -174,9 +176,6 @@ Good first issues are marked. Start with [docs/writing-a-collector.md](docs/writ
 - Wire `homelab-copilot mcp` into a Grok Bot listing. Good first issue.
 - A Prometheus `/metrics` export of the same flat metric map. Good first issue.
 - A SMART or NVMe temperature collector that skips when `smartctl` is absent. Good first issue.
-- Quiet hours so a warning does not notify overnight.
-- Sparklines drawn from the snapshot history that is already in SQLite.
-- A sustained-condition window (`for: 5m`) in front of a threshold.
 - Home Assistant long-term stats as another optional collector.
 
 ## Development

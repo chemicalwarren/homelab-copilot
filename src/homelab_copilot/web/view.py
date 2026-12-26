@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
+
+from markupsafe import Markup
 
 from homelab_copilot import __version__
 from homelab_copilot.demo.fixture import story as demo_story
 from homelab_copilot.models import Alert, CollectorResult
 from homelab_copilot.monitor import Monitor
 from homelab_copilot.util import utcnow
+from homelab_copilot.web.sparkline import sparkline_svg
+
+SPARK_WINDOW = timedelta(hours=3)
+SPARK_METRICS = {
+    "CPU": "system.cpu_percent",
+    "Memory": "system.memory_percent",
+    "Disk": "system.disk_percent",
+    "Temp": "system.temperature_c",
+}
 
 
 def human_duration(seconds: float | int | None) -> str:
@@ -66,7 +77,7 @@ def present(monitor: Monitor, *, now: datetime | None = None) -> dict[str, Any]:
         "arch": str(system.get("arch") or ""),
         "address": str(system.get("primary_ip") or ""),
         "collected_label": human_ago(collected, moment) if collected else "not yet",
-        "gauges": _gauges(system),
+        "gauges": _gauges(system, monitor, moment),
         "facts": _facts(system),
         "cards": _cards(results),
         "units": _units(results.get("systemd")),
@@ -94,15 +105,43 @@ def _data(result: CollectorResult | None) -> dict[str, Any]:
     return result.data
 
 
-def _gauges(system: dict[str, Any]) -> list[dict[str, Any]]:
+def _gauges(system: dict[str, Any], monitor: Monitor, now: datetime) -> list[dict[str, Any]]:
     cpu = _float(system.get("cpu_percent"))
     memory = _float(system.get("memory_percent"))
     disk = _float(system.get("disk_percent"))
     temp = _float(system.get("temperature_c"))
+    since = now - SPARK_WINDOW
     return [
-        _gauge("CPU", cpu, "%", cpu, 90, None, f"load {system.get('load_1', 'n/a')}"),
-        _gauge("Memory", memory, "%", memory, 90, None, _mem_detail(system)),
-        _gauge("Disk", disk, "%", disk, 85, None, str(system.get("disk_path") or "/")),
+        _gauge(
+            "CPU",
+            cpu,
+            "%",
+            cpu,
+            90,
+            None,
+            f"load {system.get('load_1', 'n/a')}",
+            _spark(monitor, "CPU", since),
+        ),
+        _gauge(
+            "Memory",
+            memory,
+            "%",
+            memory,
+            90,
+            None,
+            _mem_detail(system),
+            _spark(monitor, "Memory", since),
+        ),
+        _gauge(
+            "Disk",
+            disk,
+            "%",
+            disk,
+            85,
+            None,
+            str(system.get("disk_path") or "/"),
+            _spark(monitor, "Disk", since),
+        ),
         _gauge(
             "Temp",
             temp,
@@ -111,8 +150,16 @@ def _gauges(system: dict[str, Any]) -> list[dict[str, Any]]:
             70,
             80,
             str(system.get("temperature_source") or "no sensor"),
+            _spark(monitor, "Temp", since),
         ),
     ]
+
+
+def _spark(monitor: Monitor, label: str, since: datetime) -> Markup:
+    metric = SPARK_METRICS[label]
+    values = monitor.store.metric_series(metric, since)
+    svg = sparkline_svg(values, label=f"{label} over the last 3 hours")
+    return Markup(svg)
 
 
 def _gauge(
@@ -123,6 +170,7 @@ def _gauge(
     warn: float,
     crit: float | None,
     detail: str,
+    sparkline: Markup | None = None,
 ) -> dict[str, Any]:
     if raw is None:
         value = "n/a"
@@ -138,6 +186,7 @@ def _gauge(
         "detail": detail,
         "tone": tone,
         "width": round(width, 1),
+        "sparkline": sparkline or Markup(""),
     }
 
 

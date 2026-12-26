@@ -6,6 +6,9 @@
       <strong>{{ gauge.value }}</strong>
     </header>
     <div class="bar" aria-hidden="true"><span style="width: {{ gauge.width }}%"></span></div>
+    {% if gauge.sparkline %}
+    <div class="spark">{{ gauge.sparkline }}</div>
+    {% endif %}
     <p>{{ gauge.detail }}</p>
   </article>
   {% endfor %}

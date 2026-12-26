@@ -70,6 +70,14 @@ notify:
     enabled: false
     url: ""
     token_env: HOMELAB_WEBHOOK_TOKEN
+  # Local-time window. Warnings stay on the dashboard and do not notify.
+  # Critical alerts still notify unless allow_critical is false.
+  quiet_hours:
+    enabled: false
+    start: "22:00"
+    end: "07:00"
+    timezone: UTC
+    allow_critical: true
 
 # When set, /api/* requires Authorization: Bearer <token>. The HTML dashboard
 # stays open so it can be bound to localhost or a tailnet.
